@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>تم الطلب ✅ — A3M Print</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="../styles/index.css"/>
+  <style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family:'Cairo',sans-serif; background: var(--bg,#0b0f19); color: var(--txt,#f1f5f9); min-height:100vh; }
+
+/* ── Page ── */
+.suc-page {
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 2rem 1rem;
+  background: radial-gradient(ellipse 60% 60% at 50% -20%, rgba(37,99,235,.18), transparent);
+}
+
+/* ── Card ── */
+.suc-card {
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 24px; padding: 2.5rem 2.2rem;
+  max-width: 540px; width: 100%;
+  box-shadow: 0 40px 100px rgba(0,0,0,.35);
+  position: relative; overflow: hidden;
+  animation: cardIn .6s cubic-bezier(.2,.8,.2,1) both;
+}
+.suc-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, #2563eb, #c9a84c, #22c55e, #2563eb);
+  background-size: 200% auto;
+  animation: shimmer 3s linear infinite;
+}
+@keyframes shimmer { to { background-position: 200% center; } }
+@keyframes cardIn  { from{opacity:0;transform:translateY(40px) scale(.96)} to{opacity:1;transform:none} }
+
+/* Confetti canvas */
+.suc-confetti { position: absolute; top:0;left:0;right:0;height:220px; pointer-events:none; overflow:hidden; }
+
+/* ── Icon ── */
+.suc-icon {
+  font-size: 4.5rem; display: block; text-align: center;
+  margin-bottom: 1rem;
+  animation: iconPop .7s .2s cubic-bezier(.17,.67,.4,1.4) both;
+}
+@keyframes iconPop { from{transform:scale(0) rotate(-15deg);opacity:0} to{transform:none;opacity:1} }
+
+/* ── Logo ── */
+.suc-logo {
+  font-family: 'Permanent Marker', cursive; font-size: 1.8rem;
+  text-align: center; margin-bottom: .2rem;
+}
+.suc-logo .r { color: #2563eb; }
+.suc-logo .g { color: #c9a84c; }
+
+.suc-divider {
+  height: 2px; margin: .75rem auto .9rem;
+  width: 80px;
+  background: linear-gradient(90deg, transparent, #c9a84c, transparent);
+}
+
+/* ── Title ── */
+.suc-title {
+  font-family: 'Permanent Marker', cursive; font-size: 1.5rem;
+  color: #f1f5f9; text-align: center; margin-bottom: .5rem;
+}
+
+/* ── Order ID box ── */
+.suc-order-box {
+  background: rgba(37,99,235,.1); border: 1px solid rgba(37,99,235,.25);
+  border-radius: 12px; padding: .8rem 1.1rem; margin: .85rem 0;
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  cursor: pointer; transition: .2s;
+}
+.suc-order-box:hover { background: rgba(37,99,235,.16); }
+.suc-order-lbl { font-size: 11px; font-weight: 800; color: rgba(148,163,184,.65); letter-spacing: .5px; text-transform: uppercase; }
+.suc-order-id  { font-size: 15px; font-weight: 900; color: #60a5fa; font-family: monospace; letter-spacing: 1px; }
+.suc-copy-hint { font-size: 10px; color: rgba(148,163,184,.4); font-weight: 700; white-space: nowrap; }
+
+/* ── Order details (from localStorage) ── */
+.suc-details {
+  background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07);
+  border-radius: 12px; overflow: hidden; margin: .85rem 0;
+}
+.suc-details-row {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  padding: .6rem 1rem; border-bottom: 1px solid rgba(255,255,255,.05);
+  font-size: 12.5px; gap: .5rem;
+}
+.suc-details-row:last-child { border-bottom: none; }
+.suc-details-lbl { color: rgba(148,163,184,.55); font-weight: 700; flex-shrink: 0; }
+.suc-details-val { color: #f1f5f9; font-weight: 700; text-align: left; }
+[dir="rtl"] .suc-details-val { text-align: right; }
+.suc-details-price { font-size: 1.1rem; font-weight: 900; color: #c9a84c; }
+
+/* ── Message ── */
+.suc-msg {
+  font-size: 13px; color: rgba(148,163,184,.7);
+  text-align: center; line-height: 1.9; margin: .8rem 0;
+}
+.suc-msg strong { color: #f1f5f9; }
+
+/* ── Process steps ── */
+.suc-steps {
+  display: flex; align-items: center; justify-content: center;
+  gap: 0; margin: 1.1rem 0; flex-wrap: nowrap;
+}
+.suc-step {
+  display: flex; flex-direction: column; align-items: center;
+  gap: .25rem; font-size: 10.5px; color: rgba(148,163,184,.5);
+  font-weight: 700; flex: 1; max-width: 80px;
+}
+.suc-step.done { color: #4ade80; }
+.suc-step.active { color: #60a5fa; }
+.suc-step-ico { font-size: 1.4rem; }
+.suc-step-lbl { text-align: center; line-height: 1.3; }
+.suc-step-arr { color: rgba(201,168,76,.4); font-size: 1.1rem; align-self: center; padding-bottom: 14px; }
+
+/* ── Actions ── */
+.suc-actions { margin-top: 1.2rem; display: flex; flex-direction: column; gap: .6rem; }
+.suc-btn-wa {
+  display: flex; align-items: center; justify-content: center; gap: .5rem;
+  background: #25d366; color: #fff; border: none;
+  padding: 12px 20px; border-radius: 11px; font-weight: 800; font-size: 14px;
+  cursor: pointer; transition: .2s; text-decoration: none;
+  font-family: 'Cairo', sans-serif;
+}
+.suc-btn-wa:hover { background: #1ebe5d; transform: translateY(-1px); }
+.suc-btn-row { display: flex; gap: .5rem; }
+.suc-btn-secondary {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12);
+  border-radius: 11px; padding: 11px 16px; font-weight: 700; font-size: 13px;
+  color: rgba(148,163,184,.8); cursor: pointer; transition: .2s;
+  text-decoration: none; font-family: 'Cairo', sans-serif;
+}
+.suc-btn-secondary:hover { background: rgba(255,255,255,.09); color: #f1f5f9; border-color: rgba(255,255,255,.2); }
+.suc-btn-primary {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg,#1d4ed8,#2563eb); color: #fff;
+  border: none; border-radius: 11px; padding: 11px 16px;
+  font-weight: 800; font-size: 13px; cursor: pointer; transition: .2s;
+  text-decoration: none; font-family: 'Cairo', sans-serif;
+  box-shadow: 0 4px 18px rgba(37,99,235,.35);
+}
+.suc-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(37,99,235,.45); }
+
+/* ── Globe ── */
+.lang-globe-wrap { position: relative; display: inline-block; }
+.lang-globe-btn {
+  display: flex; align-items: center; gap: .4rem;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1);
+  color: rgba(148,163,184,.8); padding: 7px 13px; border-radius: 20px;
+  font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: 'Cairo', sans-serif; transition: .2s;
+}
+.lang-globe-btn:hover { border-color: rgba(59,130,246,.4); color: #f1f5f9; }
+.lang-globe-dd {
+  position: absolute; top: calc(100% + 8px); left: 0;
+  background: #111827; border: 1px solid rgba(255,255,255,.12);
+  border-radius: 12px; padding: .4rem; min-width: 140px;
+  box-shadow: 0 20px 50px rgba(0,0,0,.7); display: none; z-index: 999;
+}
+[dir="rtl"] .lang-globe-dd { left: auto; right: 0; }
+.lang-globe-dd.open { display: block; }
+.lang-globe-opt {
+  display: flex; align-items: center; gap: .5rem; padding: .55rem .85rem;
+  border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;
+  color: rgba(148,163,184,.8); transition: .15s;
+}
+.lang-globe-opt:hover { background: rgba(255,255,255,.07); color: #f1f5f9; }
+.lang-globe-opt.active { color: #c9a84c; }
+
+/* Lang switcher bar */
+.suc-topbar {
+  position: fixed; top: 16px; width: 100%;
+  display: flex; justify-content: flex-end;
+  padding: 0 1.5rem; z-index: 999;
+  pointer-events: none;
+}
+.suc-topbar > * { pointer-events: all; }
+
+/* Toast */
+.suc-toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  background: #1e293b; border: 1px solid rgba(255,255,255,.12);
+  color: #f1f5f9; font-size: 13px; font-weight: 700;
+  padding: 10px 20px; border-radius: 10px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.4); z-index: 9999;
+  opacity: 0; transition: opacity .3s; pointer-events: none;
+}
+.suc-toast.show { opacity: 1; }
+  </style>
+</head>
+<body class="blue-dark">
+
+<!-- Lang switcher -->
+<div class="suc-topbar">
+  <div class="lang-globe-wrap" id="globeWrap">
+    <button class="lang-globe-btn" onclick="document.getElementById('globeDd').classList.toggle('open')">
+      🌐 <span id="globeLangLabel">العربية</span> ▾
+    </button>
+    <div class="lang-globe-dd" id="globeDd">
+      <div class="lang-globe-opt active" data-lang="ar" onclick="sucSetLang('ar')">🇩🇿 العربية</div>
+      <div class="lang-globe-opt" data-lang="en" onclick="sucSetLang('en')">🇬🇧 English</div>
+      <div class="lang-globe-opt" data-lang="fr" onclick="sucSetLang('fr')">🇫🇷 Français</div>
+    </div>
+  </div>
+</div>
+
+<div class="suc-page">
+  <div class="suc-card">
+
+    <!-- Confetti -->
+    <div class="suc-confetti" id="confetti"></div>
+
+    <!-- Icon -->
+    <div class="suc-icon">✅</div>
+
+    <!-- Logo -->
+    <div class="suc-logo">A<span class="r">3</span><span class="g">M</span></div>
+    <div class="suc-divider"></div>
+
+    <!-- Title -->
+    <div class="suc-title" id="sucTitle">تم استلام طلبك! ✦</div>
+
+    <!-- Order ID (clickable to copy) -->
+    <div class="suc-order-box" onclick="copyOrderId()" title="انقر للنسخ">
+      <div>
+        <div class="suc-order-lbl" id="sucOrderLbl">رقم الطلب</div>
+        <div class="suc-order-id"  id="sucOrderId">#A3M-????-????</div>
+      </div>
+      <div class="suc-copy-hint" id="sucCopyHint">📋 نسخ</div>
+    </div>
+
+    <!-- Order details from localStorage -->
+    <div class="suc-details" id="sucDetails">
+      <!-- Filled by JS -->
+    </div>
+
+    <!-- Message -->
+    <p class="suc-msg" id="sucMsg">
+      شكراً على ثقتك بـ <strong>A3M Print</strong> ✦<br>
+      سيتواصل معك فريقنا خلال <strong>24 ساعة</strong><br>
+      لتأكيد التفاصيل وتحديد موعد التسليم.
+    </p>
+
+    <!-- Process steps -->
+    <div class="suc-steps">
+      <div class="suc-step done">
+        <div class="suc-step-ico">✅</div>
+        <div class="suc-step-lbl" id="step1Lbl">تأكيد الطلب</div>
+      </div>
+      <div class="suc-step-arr">→</div>
+      <div class="suc-step active">
+        <div class="suc-step-ico">🎨</div>
+        <div class="suc-step-lbl" id="step2Lbl">مراجعة التصميم</div>
+      </div>
+      <div class="suc-step-arr">→</div>
+      <div class="suc-step">
+        <div class="suc-step-ico">🖨️</div>
+        <div class="suc-step-lbl" id="step3Lbl">الطباعة</div>
+      </div>
+      <div class="suc-step-arr">→</div>
+      <div class="suc-step">
+        <div class="suc-step-ico">🚚</div>
+        <div class="suc-step-lbl" id="step4Lbl">التوصيل</div>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="suc-actions">
+      <!-- Chat / Track button — primary CTA -->
+      <a class="suc-btn-primary" id="sucChatBtn" href="#"
+        style="font-size:14px;padding:13px 20px;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:.5rem">
+        💬 تتبع طلبك وتواصل معنا مباشرة
+      </a>
+      <a class="suc-btn-wa" id="sucWaBtn" href="https://wa.me/213550901872?text=مرحباً%2C%20طلبت%20للتو%20من%20A3M%20Print" target="_blank">
+        📱 WhatsApp — إرسال إيصال الدفع
+      </a>
+      <div class="suc-btn-row">
+        <a class="suc-btn-secondary" id="sucBackBtn" href="../index.html">← المتجر</a>
+        <a class="suc-btn-secondary" id="sucShopBtn" href="../index.html">🛍️ تسوّق أكثر</a>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="suc-toast" id="toast"></div>
+
+<script src="../scripts/settings/a3m-settings.js"></script>
+<script>
+// ════════════════════════════════════════════
+//  SUCCESS PAGE — reads order from localStorage
+// ════════════════════════════════════════════
+
+// ── Get order from URL param or localStorage ──
+function getOrder() {
+  var ref = new URLSearchParams(window.location.search).get('ref');
+  var order = null;
+  try {
+    var last = localStorage.getItem('a3m_last_order');
+    if (last) order = JSON.parse(last);
+    // If URL ref doesn't match, search in history
+    if (ref && order && order.id !== ref) {
+      var history = JSON.parse(localStorage.getItem('a3m_orders')||'[]');
+      var found = history.find(function(o){ return o.id===ref; });
+      if (found) order = found;
+    }
+    // If no saved order but we have a ref, construct minimal one
+    if (!order && ref) { order = { id: ref }; }
+  } catch(e) {}
+  return order;
+}
+
+// ── Render order details ──
+function renderOrderDetails(order) {
+  if (!order) return;
+
+  var lang = localStorage.getItem('a3m_lang') || 'ar';
+  var orderId = order.id || '#A3M-????';
+
+  // Set order ID
+  var idEl = document.getElementById('sucOrderId');
+  if (idEl) idEl.textContent = orderId;
+
+  // ✅ Wire chat button
+  var chatBtn = document.getElementById('sucChatBtn');
+  if (chatBtn) chatBtn.href = '../pages/chat.html?ref=' + encodeURIComponent(orderId);
+
+  // Build details rows
+  var details = document.getElementById('sucDetails');
+  if (!details) return;
+
+  var rows = [];
+  var c = order.customer || {};
+  var p = order.pricing   || {};
+
+  if (c.name)    rows.push({ lbl: LABELS[lang].name,    val: c.name });
+  if (c.phone)   rows.push({ lbl: LABELS[lang].phone,   val: c.phone });
+  if (c.wilaya)  rows.push({ lbl: LABELS[lang].wilaya,  val: (c.city ? c.wilaya+' — '+c.city : c.wilaya) });
+  if (c.address) rows.push({ lbl: LABELS[lang].address, val: c.address });
+  if (order.payment) rows.push({ lbl: LABELS[lang].payment, val: order.payment.method==='cod' ? LABELS[lang].cod : order.payment.method==='ccp' ? LABELS[lang].ccp : LABELS[lang].bank });
+  if (p.subtotal !== undefined) {
+    if (p.bulkDiscount)  rows.push({ lbl: LABELS[lang].bulkDisc, val: '− '+p.bulkDiscount.toLocaleString()+' دج', green: true });
+    if (p.codeDiscount)  rows.push({ lbl: LABELS[lang].codeDisc + ' ('+p.discountPct+'%)', val: '− '+p.codeDiscount.toLocaleString()+' دج', green: true });
+    rows.push({ lbl: LABELS[lang].total, val: p.total.toLocaleString()+' دج', big: true });
+  }
+
+  if (!rows.length && !order.customer) {
+    details.style.display = 'none'; return;
+  }
+
+  details.innerHTML = rows.map(function(r) {
+    return '<div class="suc-details-row">' +
+      '<span class="suc-details-lbl">' + r.lbl + '</span>' +
+      '<span class="' + (r.big ? 'suc-details-price' : 'suc-details-val') + '" ' +
+        (r.green ? 'style="color:#4ade80"' : '') + '>' + r.val + '</span>' +
+    '</div>';
+  }).join('');
+
+  // WhatsApp message with order info
+  var waMsg = 'مرحباً، طلبت للتو من A3M Print\nرقم الطلب: ' + orderId +
+    (c.name ? '\nالاسم: ' + c.name : '') +
+    (p.total ? '\nالمجموع: ' + p.total.toLocaleString() + ' دج' : '');
+  var waBtn = document.getElementById('sucWaBtn');
+  if (waBtn) waBtn.href = 'https://wa.me/213550901872?text=' + encodeURIComponent(waMsg);
+}
+
+var LABELS = {
+  ar: { name:'الاسم', phone:'الهاتف', wilaya:'الولاية', address:'العنوان', payment:'الدفع', cod:'الدفع عند الاستلام', ccp:'بريد موب / CCP', bank:'تحويل بنكي', bulkDisc:'خصم الجملة', codeDisc:'كود الخصم', total:'الإجمالي الكلي' },
+  en: { name:'Name', phone:'Phone', wilaya:'Wilaya', address:'Address', payment:'Payment', cod:'Cash on Delivery', ccp:'Barid Mob / CCP', bank:'Bank Transfer', bulkDisc:'Bulk Discount', codeDisc:'Code Discount', total:'Grand Total' },
+  fr: { name:'Nom', phone:'Téléphone', wilaya:'Wilaya', address:'Adresse', payment:'Paiement', cod:'Paiement à la livraison', ccp:'Barid Mob / CCP', bank:'Virement', bulkDisc:'Remise de groupe', codeDisc:'Remise code', total:'Total général' },
+};
+
+// ── Copy order ID ──
+function copyOrderId() {
+  var id = (document.getElementById('sucOrderId')||{}).textContent||'';
+  if (!id) return;
+  navigator.clipboard ? navigator.clipboard.writeText(id).then(function(){showToast('✓ تم النسخ!');}) : showToast(id);
+}
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(function(){ t.classList.remove('show'); }, 2200);
+}
+
+// ── Confetti ──
+(function(){
+  var colors = ['#c9a84c','#2563eb','#7c3aed','#ef4444','#22c55e','#f59e0b','#06b6d4','#ec4899'];
+  var c = document.getElementById('confetti');
+  if (!c) return;
+  for (var i=0; i<50; i++) {
+    var p = document.createElement('div');
+    p.style.cssText = [
+      'position:absolute',
+      'left:'+Math.random()*100+'%',
+      'top:-10px',
+      'width:'+(6+Math.random()*8)+'px',
+      'height:'+(6+Math.random()*8)+'px',
+      'background:'+colors[i%colors.length],
+      'border-radius:'+(Math.random()>.5?'50%':'2px'),
+      'animation: cfFall '+(2+Math.random()*2)+'s '+(Math.random()*1.5)+'s ease-in forwards',
+      'opacity:1',
+    ].join(';');
+    c.appendChild(p);
+  }
+  var st = document.createElement('style');
+  st.textContent = '@keyframes cfFall{0%{transform:translateY(0) rotate(0)rotate(0deg);opacity:1}100%{transform:translateY(240px) rotate(720deg);opacity:0}}';
+  document.head.appendChild(st);
+})();
+
+// ── Globe close ──
+document.addEventListener('click', function(e){
+  var w = document.getElementById('globeWrap');
+  if (w && !w.contains(e.target)) {
+    var d = document.getElementById('globeDd');
+    if (d) d.classList.remove('open');
+  }
+});
+
+// ── Multilang ──
+var SUC_LANGS = {
+  ar:{
+    dir:'rtl', globeLabel:'العربية',
+    sucTitle:'تم استلام طلبك! ✦',
+    sucOrderLbl:'رقم الطلب', sucCopyHint:'📋 نسخ',
+    sucMsg:'شكراً على ثقتك بـ <strong>A3M Print</strong> ✦<br>سيتواصل معك فريقنا خلال <strong>24 ساعة</strong><br>لتأكيد التفاصيل وتحديد موعد التسليم.',
+    step1:'تأكيد الطلب', step2:'مراجعة التصميم', step3:'الطباعة', step4:'التوصيل',
+    sucWa:'💬 تواصل عبر WhatsApp لتتبع طلبك',
+    sucBack:'← المتجر', sucShop:'🛍️ تسوّق أكثر',
+  },
+  en:{
+    dir:'ltr', globeLabel:'English',
+    sucTitle:'Order Received! ✦',
+    sucOrderLbl:'Order Number', sucCopyHint:'📋 Copy',
+    sucMsg:'Thank you for trusting <strong>A3M Print</strong> ✦<br>Our team will contact you within <strong>24 hours</strong><br>to confirm details and set a delivery date.',
+    step1:'Order Confirmed', step2:'Design Review', step3:'Printing', step4:'Delivery',
+    sucWa:'💬 Track your order via WhatsApp',
+    sucBack:'← Store', sucShop:'🛍️ Shop More',
+  },
+  fr:{
+    dir:'ltr', globeLabel:'Français',
+    sucTitle:'Commande reçue! ✦',
+    sucOrderLbl:'Numéro de commande', sucCopyHint:'📋 Copier',
+    sucMsg:'Merci de faire confiance à <strong>A3M Print</strong> ✦<br>Notre équipe vous contactera dans <strong>24 heures</strong><br>pour confirmer les détails et la date de livraison.',
+    step1:'Commande confirmée', step2:'Révision design', step3:'Impression', step4:'Livraison',
+    sucWa:'💬 Suivre votre commande via WhatsApp',
+    sucBack:'← Boutique', sucShop:'🛍️ Continuer',
+  }
+};
+
+function sucSetLang(lang) {
+  var t = SUC_LANGS[lang]; if (!t) return;
+  document.documentElement.lang = lang;
+  document.documentElement.dir  = t.dir;
+  localStorage.setItem('a3m_lang', lang);
+
+  var s  = function(id,v){ var e=document.getElementById(id); if(e) e.textContent=v; };
+  var sh = function(id,v){ var e=document.getElementById(id); if(e) e.innerHTML=v; };
+
+  s('globeLangLabel', t.globeLabel);
+  s('sucTitle',       t.sucTitle);
+  s('sucOrderLbl',    t.sucOrderLbl);
+  s('sucCopyHint',    t.sucCopyHint);
+  sh('sucMsg',        t.sucMsg);
+  s('step1Lbl',       t.step1); s('step2Lbl',t.step2); s('step3Lbl',t.step3); s('step4Lbl',t.step4);
+  s('sucWaBtn',       t.sucWa);
+  s('sucBackBtn',     t.sucBack);
+  s('sucShopBtn',     t.sucShop);
+
+  document.querySelectorAll('.lang-globe-opt').forEach(function(o){
+    o.classList.toggle('active', o.dataset.lang===lang);
+  });
+  document.getElementById('globeDd').classList.remove('open');
+
+  // Re-render order details in new language
+  renderOrderDetails(getOrder());
+}
+window.sucSetLang = sucSetLang;
+
+// ── Init ──
+document.addEventListener('DOMContentLoaded', function(){
+  var lang = localStorage.getItem('a3m_lang') || 'ar';
+  sucSetLang(lang);
+  renderOrderDetails(getOrder());
+});
+</script>
+</body>
+</html>

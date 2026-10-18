@@ -1,0 +1,110 @@
+/* ══════════════════════════════════════════════════════════
+   home-overrides-clean.css — A3M Print  v2.0
+   ⚠️  هذا الملف يستبدل: home-overrides.css (النسخة القديمة)
+   يحتوي فقط على الستايلات الي مو موجودة في home.css
+   ── حُذفت كل التكرارات مع home.css ──
+══════════════════════════════════════════════════════════ */
+
+
+/* ══════════════════════════════════════════════════════════
+   FOOTER COLUMN (أساسي — مو موجود في home.css)
+══════════════════════════════════════════════════════════ */
+.footer-col        { display:flex; flex-direction:column; gap:.5rem; }
+.footer-col-title  { font-size:12px; font-weight:700; color:var(--gold); letter-spacing:1px; margin-bottom:.4rem; text-transform:uppercase; }
+.footer-tagline-text { font-size:13px; color:var(--txt3); line-height:1.6; margin:.4rem 0; }
+
+
+/* ══════════════════════════════════════════════════════════
+   FOOTER CONTACT SOCIALS
+══════════════════════════════════════════════════════════ */
+.footer-contact-socials  { display:flex; flex-direction:column; gap:.45rem; margin-bottom:.8rem; }
+.footer-social-link {
+  display:flex; align-items:center; gap:.55rem;
+  font-size:12px; font-weight:600; color:var(--txt2);
+  text-decoration:none; padding:.35rem .6rem;
+  border-radius:8px; border:1px solid var(--border);
+  transition:all .18s ease; width:fit-content;
+}
+.footer-social-link:hover { color:#fff; transform:translateX(-2px); }
+[dir="ltr"] .footer-social-link:hover { transform:translateX(2px); }
+.footer-social-link.instagram:hover { background:linear-gradient(135deg,#833ab4,#fd1d1d,#fcb045); border-color:transparent; }
+.footer-social-link.whatsapp:hover  { background:#25d366; border-color:transparent; }
+.footer-social-link.telegram:hover  { background:#229ed9; border-color:transparent; }
+.footer-social-link.viber:hover     { background:#7360f2; border-color:transparent; }
+.footer-social-link.gmail:hover     { background:#ea4335; border-color:transparent; }
+
+.footer-contact-info   { display:flex; flex-direction:column; gap:.35rem; }
+.footer-contact-item   { display:flex; align-items:center; gap:.5rem; font-size:12px; color:var(--txt3); }
+.fc-icon               { font-size:13px; min-width:18px; }
+.footer-contact-link   { color:var(--accent); text-decoration:none; font-weight:500; }
+.footer-contact-link:hover { text-decoration:underline; }
+
+
+/* ══════════════════════════════════════════════════════════
+   GLOBE LANG SWITCHER
+══════════════════════════════════════════════════════════ */
+.lang-globe-wrap  { position:relative; display:inline-block; }
+.lang-globe-btn   { display:flex; align-items:center; gap:.45rem; background:var(--card,rgba(20,29,46,.9)); border:1px solid var(--border2,rgba(255,255,255,.15)); color:var(--txt2,#94a3b8); padding:7px 14px; border-radius:30px; font-size:13px; font-weight:600; cursor:pointer; font-family:inherit; transition:.2s; white-space:nowrap; }
+.lang-globe-btn:hover { border-color:var(--accent,#2563eb); color:var(--txt,#f1f5f9); }
+.lang-globe-dd    { position:absolute; top:calc(100% + 8px); right:0; background:var(--bg2,#111827); border:1px solid var(--border2,rgba(255,255,255,.15)); border-radius:14px; padding:.5rem; min-width:150px; box-shadow:0 16px 40px rgba(0,0,0,.5); display:none; z-index:999; }
+[dir="rtl"] .lang-globe-dd { right:auto; left:0; }
+.lang-globe-dd.open { display:block; }
+.lang-globe-opt   { display:flex; align-items:center; gap:.6rem; padding:.6rem .9rem; border-radius:9px; cursor:pointer; font-size:13px; font-weight:600; transition:.15s; color:var(--txt2,#94a3b8); }
+.lang-globe-opt:hover  { background:rgba(255,255,255,.06); color:var(--txt,#f1f5f9); }
+.lang-globe-opt.active { color:var(--gold,#c9a84c); }
+.lang-globe-opt .flag  { font-size:1.1rem; }
+
+
+/* ══════════════════════════════════════════════════════════
+   NAV SETTINGS PANEL
+   (ملاحظة: .nsp-* موجودة في home.css — هنا فقط RTL fix)
+══════════════════════════════════════════════════════════ */
+[dir="rtl"] #navSettingsPanel {
+  right: auto; left: -440px;
+  border-left: none;
+  border-right: 1px solid rgba(255,255,255,.12);
+  box-shadow: 8px 0 40px rgba(0,0,0,.5);
+  transition: left .3s cubic-bezier(.22,1,.36,1);
+}
+[dir="rtl"] #navSettingsPanel.nsp-open { left: 0 !important; right: auto !important; }
+#navSettingsPanel.nsp-open { right: 0 !important; }
+
+
+/* ══════════════════════════════════════════════════════════
+   PS-BACK-HOME — product selector back button
+══════════════════════════════════════════════════════════ */
+.ps-back-home {
+  display:flex; align-items:center; gap:.4rem;
+  background:none; border:1px solid rgba(255,255,255,.13);
+  border-radius:10px; color:#94a3b8;
+  padding:6px 13px; font-size:12px; font-weight:700;
+  cursor:pointer; font-family:'Cairo',sans-serif;
+  transition:border-color .2s, color .2s; flex-shrink:0;
+}
+.ps-back-home:hover { border-color:#c9a84c; color:#c9a84c; }
+
+
+/* ══════════════════════════════════════════════════════════
+   HERO adjustments (مو موجودة في home.css)
+══════════════════════════════════════════════════════════ */
+.hero           { padding-top: 100px; }
+.hero-h1        { margin-top:.5rem; margin-bottom:.3rem; line-height:1; }
+.a3m-tagline-wrap { margin:.8rem 0 .6rem; min-height:2.4rem; display:flex; align-items:center; justify-content:center; }
+.a3m-hero-sub   { margin:1rem auto 2rem !important; max-width:480px; line-height:1.75 !important; font-size:clamp(.88rem,1.8vw,1rem) !important; color:var(--txt3); }
+.hero-btns      { display:flex; gap:.9rem; justify-content:center; flex-wrap:wrap; margin-bottom:2rem; }
+
+
+/* ══════════════════════════════════════════════════════════
+   MISC TWEAKS
+══════════════════════════════════════════════════════════ */
+/* Hide bot robot image */
+#a3m-bot-trigger > img { display:none !important; }
+
+/* Designer setting pill */
+.ds-setting-pill {
+  padding:7px 14px; border-radius:8px; border:1.5px solid #374151;
+  background:#1f2937; color:#d1d5db; font-family:'Cairo',sans-serif;
+  font-size:13px; cursor:pointer; transition:.15s;
+}
+.ds-setting-pill:hover  { border-color:#7c3aed; }
+.ds-setting-pill.active { border-color:#7c3aed; background:rgba(124,58,237,.2); color:#a78bfa; }

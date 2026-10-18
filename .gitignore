@@ -1,0 +1,11 @@
+# OS / editor
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+
+# Dependencies / env
+node_modules/
+.env
+.env.*
+*.log

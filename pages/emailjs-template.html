@@ -1,0 +1,183 @@
+<!--
+  A3M Print — EmailJS Template
+  ════════════════════════════
+  الصق هذا في: emailjs.com → Email Templates → template_7kqk1x4 → Edit Content
+  
+  Subject (عنوان الإيميل):
+  ✦ طلب جديد {{order_id}} — {{customer_name}} — {{total}}
+-->
+
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8"/>
+<style>
+  body { font-family: Arial, sans-serif; background: #0b0f19; margin: 0; padding: 20px; }
+  .wrap { max-width: 600px; margin: 0 auto; }
+
+  .header {
+    background: linear-gradient(135deg, #1d4ed8, #2563eb);
+    border-radius: 16px 16px 0 0;
+    padding: 28px 30px 24px;
+    text-align: center;
+  }
+  .logo { font-size: 36px; font-weight: 900; color: #fff; letter-spacing: -1px; }
+  .logo .r { color: #93c5fd; }
+  .logo .g { color: #fbbf24; }
+  .header-sub { font-size: 13px; color: rgba(255,255,255,.6); margin-top: 4px; letter-spacing: 2px; }
+  .header-badge {
+    display: inline-block; background: rgba(255,255,255,.15);
+    border-radius: 20px; padding: 4px 16px; font-size: 12px;
+    color: #fff; font-weight: 700; margin-top: 10px;
+  }
+
+  .body { background: #111827; padding: 28px 30px; }
+
+  .order-id-box {
+    background: rgba(37,99,235,.15); border: 1px solid rgba(37,99,235,.3);
+    border-radius: 10px; padding: 14px 18px; margin-bottom: 20px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .order-id-lbl { font-size: 11px; color: #6b7280; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+  .order-id-val { font-size: 18px; font-weight: 900; color: #60a5fa; font-family: monospace; letter-spacing: 1px; }
+
+  .section { margin-bottom: 20px; }
+  .section-title {
+    font-size: 11px; font-weight: 800; color: #6b7280;
+    text-transform: uppercase; letter-spacing: .5px;
+    margin-bottom: 10px; padding-bottom: 6px;
+    border-bottom: 1px solid #1f2937;
+  }
+
+  .info-row {
+    display: flex; justify-content: space-between;
+    padding: 8px 0; border-bottom: 1px solid #1f2937;
+    font-size: 13px;
+  }
+  .info-row:last-child { border-bottom: none; }
+  .info-lbl { color: #9ca3af; font-weight: 600; }
+  .info-val { color: #f3f4f6; font-weight: 700; text-align: left; }
+
+  .items-box {
+    background: #0d1526; border: 1px solid #1f2937;
+    border-radius: 10px; padding: 14px 18px;
+    font-size: 13px; color: #d1d5db; line-height: 2;
+    white-space: pre-line; font-family: monospace;
+  }
+
+  .total-box {
+    background: linear-gradient(135deg, rgba(201,168,76,.1), rgba(201,168,76,.05));
+    border: 1px solid rgba(201,168,76,.3);
+    border-radius: 10px; padding: 16px 18px;
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 12px;
+  }
+  .total-lbl { font-size: 14px; font-weight: 800; color: #f3f4f6; }
+  .total-val { font-size: 24px; font-weight: 900; color: #c9a84c; }
+
+  .pay-badge {
+    display: inline-block; padding: 6px 16px; border-radius: 20px;
+    font-size: 12px; font-weight: 800; margin-top: 8px;
+  }
+  .pay-cod { background: rgba(34,197,94,.15); color: #4ade80; border: 1px solid rgba(34,197,94,.3); }
+  .pay-ccp { background: rgba(201,168,76,.15); color: #c9a84c; border: 1px solid rgba(201,168,76,.3); }
+
+  .file-btn {
+    display: block; background: rgba(37,99,235,.2);
+    border: 1px solid rgba(37,99,235,.4); border-radius: 8px;
+    padding: 10px 16px; color: #60a5fa; font-weight: 700; font-size: 13px;
+    text-decoration: none; margin-top: 8px; text-align: center;
+  }
+
+  .footer {
+    background: #0d1117; border-radius: 0 0 16px 16px;
+    padding: 20px 30px; text-align: center;
+    border-top: 1px solid #1f2937;
+  }
+  .footer p { font-size: 12px; color: #4b5563; margin: 4px 0; }
+  .wa-btn {
+    display: inline-block; background: #25d366; color: #fff;
+    border-radius: 8px; padding: 10px 24px; font-weight: 800; font-size: 13px;
+    text-decoration: none; margin-top: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="logo">A<span class="r">3</span><span class="g">M</span></div>
+    <div class="header-sub">A3M PRINT — طلب جديد</div>
+    <div class="header-badge">📦 طلب جديد بانتظار التأكيد</div>
+  </div>
+
+  <!-- BODY -->
+  <div class="body">
+
+    <!-- Order ID -->
+    <div class="order-id-box">
+      <div>
+        <div class="order-id-lbl">رقم الطلب</div>
+        <div class="order-id-val">{{order_id}}</div>
+      </div>
+      <div style="font-size:12px;color:#6b7280">{{order_date}}</div>
+    </div>
+
+    <!-- Customer Info -->
+    <div class="section">
+      <div class="section-title">👤 بيانات العميل</div>
+      <div class="info-row"><span class="info-lbl">الاسم</span><span class="info-val">{{customer_name}}</span></div>
+      <div class="info-row"><span class="info-lbl">الهاتف</span><span class="info-val" dir="ltr">{{customer_phone}}</span></div>
+      <div class="info-row"><span class="info-lbl">الولاية</span><span class="info-val">{{customer_wilaya}}</span></div>
+      <div class="info-row"><span class="info-lbl">العنوان</span><span class="info-val">{{customer_address}}</span></div>
+      <div class="info-row"><span class="info-lbl">ملاحظات</span><span class="info-val">{{customer_notes}}</span></div>
+    </div>
+
+    <!-- Items -->
+    <div class="section">
+      <div class="section-title">🛒 المنتجات</div>
+      <div class="items-box">{{items_list}}</div>
+    </div>
+
+    <!-- Pricing -->
+    <div class="section">
+      <div class="section-title">💰 التسعير</div>
+      <div class="info-row"><span class="info-lbl">المجموع الجزئي</span><span class="info-val">{{subtotal}}</span></div>
+      <div class="info-row"><span class="info-lbl">خصم الجملة</span><span class="info-val" style="color:#4ade80">{{bulk_discount}}</span></div>
+      <div class="info-row"><span class="info-lbl">كود الخصم</span><span class="info-val" style="color:#4ade80">{{code_discount}}</span></div>
+      <div class="info-row"><span class="info-lbl">التوصيل</span><span class="info-val" style="color:#4ade80">مجاني</span></div>
+      <div class="total-box">
+        <div class="total-lbl">الإجمالي الكلي</div>
+        <div class="total-val">{{total}}</div>
+      </div>
+    </div>
+
+    <!-- Payment -->
+    <div class="section">
+      <div class="section-title">💳 طريقة الدفع</div>
+      <div style="color:#f3f4f6;font-size:13px;font-weight:700">{{payment_method}}</div>
+    </div>
+
+    <!-- Design File -->
+    <div class="section">
+      <div class="section-title">🎨 ملف التصميم</div>
+      {{#if design_file}}
+        <a class="file-btn" href="{{design_file}}" target="_blank">⬇️ تحميل ملف التصميم</a>
+      {{else}}
+        <div style="color:#6b7280;font-size:13px">لم يُرفع ملف تصميم</div>
+      {{/if}}
+    </div>
+
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <a class="wa-btn" href="https://wa.me/213550901872">💬 رد على العميل عبر WhatsApp</a>
+    <p style="margin-top:14px">A3M Print — جميع الحقوق محفوظة</p>
+    <p>هذا الإيميل تلقائي — لا ترد عليه مباشرة</p>
+  </div>
+
+</div>
+</body>
+</html>

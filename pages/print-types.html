@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+   <link rel="icon" type="image/png" href="/assets/A3Mstorelogo3.png"/>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>أنواع الطباعة — A3M Print</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cairo:wght@400;600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:#0b0f19; --bg2:#111827; --card:#141d2e;
+      --accent:#2563eb; --gold:#c9a84c; --red:#e63946;
+      --txt:#f1f5f9; --txt2:#94a3b8; --txt3:#64748b;
+      --border:rgba(255,255,255,.08); --border2:rgba(255,255,255,.15);
+    }
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:'Cairo','Inter',sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;}
+
+    /* NAV */
+    .nav{display:flex;align-items:center;justify-content:space-between;padding:.85rem 2rem;border-bottom:1px solid var(--border);background:rgba(11,15,25,.97);backdrop-filter:blur(14px);position:sticky;top:0;z-index:200;}
+    .nav-logo{font-family:'Bebas Neue',sans-serif;font-size:1.6rem;color:var(--txt);text-decoration:none;letter-spacing:1px;}
+    .nav-logo .r{color:var(--red);} .nav-logo .g{color:var(--gold);}
+    .nav-right{display:flex;align-items:center;gap:.6rem;}
+    .back-btn{background:var(--card);border:1px solid var(--border2);color:var(--txt2);padding:7px 16px;border-radius:30px;font-size:13px;cursor:pointer;font-family:inherit;transition:.2s;text-decoration:none;display:inline-flex;align-items:center;gap:.35rem;}
+    .back-btn:hover{border-color:var(--accent);color:var(--txt);}
+
+    /* Settings btn */
+    .settings-btn{background:var(--card);border:1px solid var(--border2);color:var(--txt2);padding:7px 14px;border-radius:30px;font-size:13px;cursor:pointer;font-family:inherit;transition:.2s;display:inline-flex;align-items:center;gap:.4rem;}
+    .settings-btn:hover{border-color:var(--gold);color:var(--gold);}
+
+    /* Settings Panel */
+    .settings-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:500;display:none;backdrop-filter:blur(4px);}
+    .settings-overlay.open{display:flex;align-items:center;justify-content:center;}
+    .settings-panel{background:var(--bg2);border:1px solid var(--border2);border-radius:20px;padding:2rem;width:min(420px,90vw);box-shadow:0 30px 80px rgba(0,0,0,.6);}
+    .settings-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;}
+    .settings-title{font-family:'Bebas Neue',sans-serif;font-size:1.5rem;letter-spacing:1px;}
+    .settings-close{background:none;border:1px solid var(--border2);color:var(--txt3);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;transition:.2s;}
+    .settings-close:hover{color:var(--txt);border-color:var(--txt2);}
+    .settings-group{margin-bottom:1.4rem;}
+    .settings-group-label{font-size:10.5px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);margin-bottom:.7rem;}
+    .settings-row{display:flex;gap:.5rem;flex-wrap:wrap;}
+    .setting-opt{flex:1;min-width:80px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:.6rem .8rem;cursor:pointer;font-family:inherit;font-size:12px;color:var(--txt2);transition:.2s;text-align:center;}
+    .setting-opt:hover{border-color:var(--accent);color:var(--txt);}
+    .setting-opt.active{border-color:var(--accent);background:rgba(37,99,235,.15);color:var(--txt);}
+
+    /* Globe lang button */
+    .lang-globe-wrap{position:relative;}
+    .lang-globe-btn{display:flex;align-items:center;gap:.45rem;background:var(--card);border:1px solid var(--border2);color:var(--txt2);padding:7px 14px;border-radius:30px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:.2s;white-space:nowrap;}
+    .lang-globe-btn:hover{border-color:var(--accent);color:var(--txt);}
+    .lang-globe-btn svg{flex-shrink:0;}
+    .lang-dropdown{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--border2);border-radius:14px;padding:.5rem;min-width:150px;box-shadow:0 16px 40px rgba(0,0,0,.5);display:none;z-index:300;}
+    [dir="ltr"] .lang-dropdown{left:auto;right:0;transform:none;}
+    .lang-dropdown.open{display:block;}
+    .lang-opt{display:flex;align-items:center;gap:.6rem;padding:.6rem .9rem;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;transition:.15s;}
+    .lang-opt:hover{background:rgba(255,255,255,.06);}
+    .lang-opt.active{color:var(--gold);}
+    .lang-opt .flag{font-size:1.1rem;}
+
+    /* HERO */
+    .page-hero{padding:4rem 2rem;text-align:center;background:linear-gradient(135deg,var(--bg2),#0d1829);border-bottom:1px solid var(--border);position:relative;overflow:hidden;}
+    .page-hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% -30%,rgba(37,99,235,.15) 0%,transparent 60%);pointer-events:none;}
+    .page-hero::after{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),var(--gold),var(--accent),transparent);}
+    .hero-label{font-size:11px;font-weight:800;letter-spacing:3px;color:var(--gold);text-transform:uppercase;margin-bottom:1rem;}
+    .hero-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(2.4rem,6vw,4.5rem);line-height:1;margin-bottom:1rem;}
+    .hero-title .r{color:var(--red);} .hero-title .g{color:var(--gold);}
+    .hero-sub{color:var(--txt3);font-size:15px;max-width:560px;margin:0 auto;line-height:1.8;}
+
+    /* STATS */
+    .stats-bar{display:flex;justify-content:center;gap:3rem;padding:1.8rem 2rem;border-bottom:1px solid var(--border);background:var(--bg2);}
+    .stat{text-align:center;}
+    .stat-num{font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--gold);letter-spacing:1px;}
+    .stat-lbl{font-size:11px;color:var(--txt3);font-weight:600;letter-spacing:.5px;text-transform:uppercase;}
+
+    /* FILTER */
+    .filter-bar{display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center;padding:1.4rem 1rem;border-bottom:1px solid var(--border);position:sticky;top:65px;background:var(--bg);z-index:50;}
+    .filter-btn{padding:6px 18px;border-radius:30px;border:1px solid var(--border2);background:transparent;color:var(--txt3);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:.2s;letter-spacing:.3px;}
+    .filter-btn.active,.filter-btn:hover{background:var(--accent);border-color:var(--accent);color:#fff;}
+
+    /* GRID */
+    .types-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:1.8rem;max-width:1200px;margin:3rem auto;padding:0 2rem;}
+
+    /* CARD */
+    .type-card{background:var(--card);border:1px solid var(--border);border-radius:20px;overflow:hidden;transition:transform .25s,border-color .25s,box-shadow .25s;display:flex;flex-direction:column;cursor:pointer;}
+    .type-card:hover{transform:translateY(-6px);border-color:var(--accent);box-shadow:0 20px 50px rgba(0,0,0,.4);}
+    
+    /* Card Image Preview */
+    .card-image{width:100%;height:200px;overflow:hidden;position:relative;}
+    .card-image img{width:100%;height:100%;object-fit:cover;transition:transform .4s ease;}
+    .type-card:hover .card-image img{transform:scale(1.06);}
+    .card-image-overlay{position:absolute;inset:0;background:linear-gradient(to bottom,transparent 40%,rgba(20,29,46,.95));pointer-events:none;}
+    .card-image-badge{position:absolute;top:.8rem;right:.8rem;}
+    [dir="ltr"] .card-image-badge{right:auto;left:.8rem;}
+    .card-click-hint{position:absolute;bottom:.8rem;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.7);padding:3px 12px;border-radius:20px;font-size:10.5px;font-weight:600;letter-spacing:.3px;backdrop-filter:blur(6px);white-space:nowrap;}
+
+    .card-top{padding:1.2rem 1.5rem .8rem;display:flex;align-items:flex-start;gap:.9rem;}
+    .card-icon-wrap{flex-shrink:0;width:46px;height:46px;background:var(--bg);border-radius:12px;display:flex;align-items:center;justify-content:center;}
+    .card-icon{font-size:1.5rem;}
+    .card-title{font-family:'Bebas Neue',sans-serif;font-size:1.4rem;letter-spacing:1px;color:var(--txt);margin-bottom:.2rem;line-height:1.1;}
+    .card-subtitle{font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.5px;text-transform:uppercase;}
+    .card-body{padding:0 1.5rem 1.2rem;flex:1;}
+    .card-desc{font-size:13px;color:var(--txt3);line-height:1.85;margin-bottom:1rem;}
+    .card-items{margin-bottom:1rem;}
+    .card-items-title{font-size:10px;font-weight:800;color:var(--gold);letter-spacing:1px;text-transform:uppercase;margin-bottom:.5rem;}
+    .items-list{display:flex;flex-wrap:wrap;gap:.35rem;}
+    .item-chip{background:var(--bg);border:1px solid var(--border2);border-radius:20px;padding:3px 10px;font-size:11px;color:var(--txt2);}
+    .card-pros{display:flex;flex-direction:column;gap:.3rem;margin-bottom:.8rem;}
+    .pro{font-size:12.5px;color:var(--txt2);display:flex;align-items:center;gap:.45rem;}
+    .pro::before{content:'✓';color:#22c55e;font-weight:700;flex-shrink:0;}
+    .con{font-size:12.5px;color:var(--txt3);display:flex;align-items:center;gap:.45rem;}
+    .con::before{content:'·';color:var(--txt3);font-weight:700;font-size:1.2rem;flex-shrink:0;}
+    .card-footer{padding:1rem 1.5rem;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:.5rem;}
+    .card-price{font-size:12px;color:var(--txt3);}
+    .card-price span{color:var(--gold);font-weight:700;font-size:14px;}
+    .order-btn{background:var(--accent);color:#fff;border:none;border-radius:20px;padding:8px 20px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:.2s;text-decoration:none;letter-spacing:.3px;white-space:nowrap;}
+    .order-btn:hover{background:#1d4ed8;transform:translateY(-1px);}
+    .badge-tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:9.5px;font-weight:800;letter-spacing:.5px;vertical-align:middle;}
+    .badge-popular{background:rgba(201,168,76,.18);color:var(--gold);}
+    .badge-new{background:rgba(34,197,94,.18);color:#22c55e;}
+    .badge-premium{background:rgba(168,85,247,.18);color:#a855f7;}
+
+    /* ═══════════════════════════════════
+       LIGHTBOX / EXPANDED VIEW
+    ═══════════════════════════════════ */
+    .lightbox{position:fixed;inset:0;z-index:800;display:none;align-items:center;justify-content:center;padding:1rem;}
+    .lightbox.open{display:flex;}
+    .lightbox-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.85);backdrop-filter:blur(8px);}
+    .lightbox-inner{position:relative;z-index:1;background:var(--bg2);border:1px solid var(--border2);border-radius:24px;max-width:860px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 40px 100px rgba(0,0,0,.8);animation:lbIn .3s ease;}
+    @keyframes lbIn{from{opacity:0;transform:scale(.95) translateY(20px);}to{opacity:1;transform:scale(1) translateY(0);}}
+    .lb-close{position:absolute;top:1rem;right:1rem;z-index:2;background:rgba(0,0,0,.5);border:1px solid var(--border2);color:var(--txt2);width:38px;height:38px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:.2s;}
+    [dir="ltr"] .lb-close{right:1rem;left:auto;}
+    .lb-close:hover{color:var(--txt);border-color:var(--txt2);}
+    .lb-image{width:100%;height:300px;object-fit:cover;border-radius:24px 24px 0 0;}
+    .lb-image-overlay{position:absolute;top:0;left:0;right:0;height:300px;background:linear-gradient(to bottom,transparent 50%,var(--bg2));border-radius:24px 24px 0 0;pointer-events:none;}
+    .lb-body{padding:1.8rem 2rem 2rem;}
+    .lb-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1.2rem;}
+    .lb-title{font-family:'Bebas Neue',sans-serif;font-size:2.2rem;letter-spacing:1px;line-height:1;}
+    .lb-sub{font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.5px;text-transform:uppercase;margin-top:.25rem;}
+    .lb-price-wrap{text-align:center;flex-shrink:0;}
+    .lb-price-from{font-size:10px;color:var(--txt3);font-weight:600;letter-spacing:.5px;text-transform:uppercase;}
+    .lb-price-val{font-family:'Bebas Neue',sans-serif;font-size:1.8rem;color:var(--gold);letter-spacing:1px;}
+    .lb-divider{height:1px;background:var(--border);margin:1.2rem 0;}
+    .lb-desc{font-size:14.5px;color:var(--txt2);line-height:1.9;margin-bottom:1.4rem;}
+    .lb-section-title{font-size:10.5px;font-weight:800;color:var(--gold);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:.7rem;}
+    .lb-chips{display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:1.4rem;}
+    .lb-chip{background:var(--card);border:1px solid var(--border2);border-radius:20px;padding:5px 14px;font-size:12px;color:var(--txt2);}
+    .lb-pros-cons{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem;}
+    .lb-pros-list,.lb-cons-list{background:var(--card);border-radius:14px;padding:1rem 1.2rem;}
+    .lb-list-title{font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-bottom:.7rem;}
+    .lb-list-title.green{color:#22c55e;}
+    .lb-list-title.red{color:var(--red);}
+    .lb-pro,.lb-con{font-size:12.5px;line-height:1.6;padding:.25rem 0;display:flex;gap:.5rem;}
+    .lb-pro::before{content:'✓';color:#22c55e;font-weight:700;flex-shrink:0;}
+    .lb-con::before{content:'✕';color:var(--red);flex-shrink:0;}
+    .lb-cta{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;}
+    .lb-use-btn{background:var(--accent);color:#fff;border:none;border-radius:30px;padding:12px 28px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;transition:.2s;flex:1;text-align:center;}
+    .lb-use-btn:hover{background:#1d4ed8;transform:translateY(-2px);box-shadow:0 8px 24px rgba(37,99,235,.4);}
+    .lb-consult-btn{background:transparent;color:var(--gold);border:1px solid var(--gold);border-radius:30px;padding:12px 24px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;transition:.2s;}
+    .lb-consult-btn:hover{background:rgba(201,168,76,.1);}
+    @media(max-width:600px){
+      .lb-pros-cons{grid-template-columns:1fr;}
+      .lb-body{padding:1.2rem;}
+      .lb-image{height:200px;}
+    }
+
+    /* ═══════════════════════════════════
+       PAPER SECTION
+    ═══════════════════════════════════ */
+    .paper-section{max-width:1200px;margin:0 auto;padding:3rem 2rem 1rem;}
+    .paper-section-header{text-align:center;margin-bottom:3rem;}
+    .paper-section-label{font-size:11px;font-weight:800;letter-spacing:3px;color:var(--gold);text-transform:uppercase;margin-bottom:.8rem;}
+    .paper-section-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(2rem,5vw,3.5rem);line-height:1;margin-bottom:.8rem;}
+    .paper-section-title .r{color:var(--red);} .paper-section-title .g{color:var(--gold);}
+    .paper-section-sub{color:var(--txt3);font-size:14px;max-width:520px;margin:0 auto;line-height:1.8;}
+
+    /* Category tabs */
+    .paper-tabs{display:flex;gap:.45rem;flex-wrap:wrap;justify-content:center;margin-bottom:2.5rem;}
+    .paper-tab{padding:7px 18px;border-radius:30px;border:1px solid var(--border2);background:transparent;color:var(--txt3);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:.2s;letter-spacing:.3px;}
+    .paper-tab.active,.paper-tab:hover{background:var(--gold);border-color:var(--gold);color:#111;}
+
+    /* Category block */
+    .paper-cat{margin-bottom:2.5rem;}
+    .paper-cat-header{display:flex;align-items:center;gap:.8rem;margin-bottom:1.2rem;padding-bottom:.8rem;border-bottom:1px solid var(--border);}
+    .paper-cat-icon{font-size:1.6rem;width:44px;height:44px;background:var(--card);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid var(--border);}
+    .paper-cat-title{font-family:'Bebas Neue',sans-serif;font-size:1.4rem;letter-spacing:1px;color:var(--txt);}
+    .paper-cat-sub{font-size:11px;color:var(--txt3);font-weight:600;letter-spacing:.3px;}
+
+    /* Paper items grid */
+    .paper-items-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.9rem;}
+    .paper-item{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1rem 1.2rem;cursor:pointer;transition:.2s;position:relative;overflow:hidden;}
+    .paper-item:hover{border-color:var(--gold);transform:translateY(-3px);box-shadow:0 10px 30px rgba(0,0,0,.3);}
+    .paper-item::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--gold));opacity:0;transition:.2s;}
+    .paper-item:hover::before{opacity:1;}
+    .paper-item-name{font-size:13px;font-weight:700;color:var(--txt);margin-bottom:.3rem;line-height:1.3;}
+    .paper-item-ar{font-size:12px;color:var(--gold);font-weight:600;margin-bottom:.4rem;}
+    .paper-item-desc{font-size:11.5px;color:var(--txt3);line-height:1.6;}
+    .paper-item-tags{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.6rem;}
+    .paper-item-tag{background:var(--bg);border:1px solid var(--border2);border-radius:20px;padding:2px 8px;font-size:10px;color:var(--txt3);}
+    .paper-item-gsm{position:absolute;top:.7rem;left:.7rem;}
+    [dir="ltr"] .paper-item-gsm{left:auto;right:.7rem;}
+    .gsm-badge{background:rgba(201,168,76,.12);border:1px solid rgba(201,168,76,.25);color:var(--gold);border-radius:6px;padding:2px 7px;font-size:9.5px;font-weight:800;letter-spacing:.5px;}
+
+    /* GSM visual scale */
+    .gsm-section{margin-bottom:2.5rem;}
+    .gsm-scale{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1.5rem 2rem;overflow-x:auto;}
+    .gsm-title{font-size:10.5px;font-weight:800;color:var(--gold);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:1.2rem;}
+    .gsm-track{position:relative;height:8px;background:linear-gradient(90deg,rgba(37,99,235,.3),var(--gold),var(--red));border-radius:4px;margin-bottom:2rem;}
+    .gsm-marks{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;}
+    .gsm-mark{text-align:center;flex:1;min-width:80px;}
+    .gsm-mark-val{font-family:'Bebas Neue',sans-serif;font-size:1.2rem;color:var(--gold);letter-spacing:1px;}
+    .gsm-mark-lbl{font-size:10.5px;color:var(--txt3);line-height:1.4;margin-top:.2rem;}
+    .gsm-mark-use{font-size:10px;color:var(--txt2);margin-top:.15rem;}
+
+    @media(max-width:768px){
+      .paper-section{padding:2rem 1rem;}
+      .paper-items-grid{grid-template-columns:repeat(auto-fill,minmax(155px,1fr));}
+      .gsm-marks{gap:.25rem;}
+      .gsm-mark{min-width:60px;}
+    }
+
+    /* CTA */
+    .cta-section{text-align:center;padding:4rem 2rem;border-top:1px solid var(--border);margin-top:1rem;background:linear-gradient(180deg,transparent,rgba(37,99,235,.04));}
+    .cta-title{font-family:'Bebas Neue',sans-serif;font-size:2.5rem;margin-bottom:.8rem;}
+    .cta-sub{color:var(--txt3);margin-bottom:1.5rem;font-size:14px;line-height:1.8;}
+    .btn-gold{background:var(--gold);color:#111;border:none;border-radius:30px;padding:13px 32px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;transition:.2s;}
+    .btn-gold:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(201,168,76,.4);}
+
+    /* Theme colors */
+    body.blue-dark{--bg:#0b0f19;--bg2:#111827;--card:#141d2e;--accent:#2563eb;}
+    body.red-dark{--bg:#160c0c;--bg2:#1c1010;--card:#221414;--accent:#e63946;}
+    body.dark{--bg:#0d0d0d;--bg2:#141414;--card:#1a1a1a;--accent:#8b5cf6;}
+    body.blue-light{--bg:#f0f4ff;--bg2:#e8eef8;--card:#fff;--accent:#2563eb;--txt:#1e293b;--txt2:#475569;--txt3:#64748b;--border:rgba(0,0,0,.1);--border2:rgba(0,0,0,.2);}
+    body.light{--bg:#f8f9fa;--bg2:#fff;--card:#fff;--accent:#2563eb;--txt:#1e293b;--txt2:#475569;--txt3:#64748b;--border:rgba(0,0,0,.1);--border2:rgba(0,0,0,.2);}
+
+    @media(max-width:768px){
+      .types-grid{grid-template-columns:1fr;padding:0 1rem;}
+      .nav{padding:.85rem 1.1rem;}
+      .stats-bar{gap:1.5rem;}
+    }
+  </style>
+</head>
+<body>
+
+<nav class="nav">
+  <a class="nav-logo" href="../index.html">A<span class="r">3</span><span class="g">M</span> Print</a>
+  <div class="nav-right">
+    <!-- Settings -->
+    <button class="settings-btn" id="settingsBtn" onclick="openSettings()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span id="settingsLabel">الإعدادات</span>
+    </button>
+    <!-- Globe language switcher -->
+    <div class="lang-globe-wrap" id="langWrap">
+      <button class="lang-globe-btn" id="langGlobeBtn" onclick="toggleLangDrop()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <span id="langLabel">العربية</span>
+      </button>
+      <div class="lang-dropdown" id="langDrop">
+        <div class="lang-opt active" data-lang="ar" onclick="setPageLang('ar')"><span class="flag">🇩🇿</span> العربية</div>
+        <div class="lang-opt" data-lang="en" onclick="setPageLang('en')"><span class="flag">🇬🇧</span> English</div>
+        <div class="lang-opt" data-lang="fr" onclick="setPageLang('fr')"><span class="flag">🇫🇷</span> Français</div>
+      </div>
+    </div>
+    <a class="back-btn" id="backBtn" href="../index.html">← العودة</a>
+  </div>
+</nav>
+
+<!-- Settings Panel -->
+<div class="settings-overlay" id="settingsOverlay" onclick="closeSettingsOutside(event)">
+  <div class="settings-panel" id="settingsPanel">
+    <div class="settings-header">
+      <div class="settings-title" id="stTitle">⚙️ الإعدادات</div>
+      <button class="settings-close" onclick="closeSettings()">✕</button>
+    </div>
+    <div class="settings-group">
+      <div class="settings-group-label" id="stThemeLabel">المظهر</div>
+      <div class="settings-row">
+        <div class="setting-opt active" data-theme="blue-dark" onclick="pickTheme('blue-dark',this)" id="thBlue">🔵 أزرق داكن</div>
+        <div class="setting-opt" data-theme="red-dark" onclick="pickTheme('red-dark',this)" id="thRed">🔴 أحمر داكن</div>
+        <div class="setting-opt" data-theme="dark" onclick="pickTheme('dark',this)" id="thDark">🟣 بنفسجي</div>
+        <div class="setting-opt" data-theme="blue-light" onclick="pickTheme('blue-light',this)" id="thLight">⚪ فاتح</div>
+      </div>
+    </div>
+    <div class="settings-group">
+      <div class="settings-group-label" id="stCurrLabel">العملة</div>
+      <div class="settings-row">
+        <div class="setting-opt active" data-curr="DZD" onclick="pickCurr('DZD',this)">🇩🇿 دج</div>
+        <div class="setting-opt" data-curr="USD" onclick="pickCurr('USD',this)">🇺🇸 USD</div>
+        <div class="setting-opt" data-curr="EUR" onclick="pickCurr('EUR',this)">🇪🇺 EUR</div>
+      </div>
+    </div>
+    <div class="settings-group">
+      <div class="settings-group-label" id="stLangLabel">اللغة</div>
+      <div class="settings-row">
+        <div class="setting-opt active" data-slang="ar" onclick="setPageLang('ar');updateSettingsLangOpts('ar')">🇩🇿 عربي</div>
+        <div class="setting-opt" data-slang="en" onclick="setPageLang('en');updateSettingsLangOpts('en')">🇬🇧 English</div>
+        <div class="setting-opt" data-slang="fr" onclick="setPageLang('fr');updateSettingsLangOpts('fr')">🇫🇷 Français</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hero -->
+<div class="page-hero">
+  <div class="hero-label" id="heroLabel">✦ تقنيات الطباعة</div>
+  <h1 class="hero-title" id="heroTitle">طُرق <span class="r">الطباعة</span> <span class="g">لدينا</span></h1>
+  <p class="hero-sub" id="heroSub">من الطباعة المباشرة على القماش إلى النقش بالليزر — نختار التقنية المناسبة لكل منتج. اكتشف كل ما يمكنك طباعته وكيف نفعل ذلك.</p>
+</div>
+
+<!-- Stats Bar -->
+<div class="stats-bar">
+  <div class="stat"><div class="stat-num">9+</div><div class="stat-lbl" id="statTech">تقنية طباعة</div></div>
+  <div class="stat"><div class="stat-num">48H</div><div class="stat-lbl" id="statDeliv">أقصى وقت تسليم</div></div>
+  <div class="stat"><div class="stat-num">100%</div><div class="stat-lbl" id="statQual">ضمان الجودة</div></div>
+  <div class="stat"><div class="stat-num">DZD</div><div class="stat-lbl" id="statPrice">أسعار محلية</div></div>
+</div>
+
+<!-- Filter -->
+<div class="filter-bar" id="filterBar">
+  <button class="filter-btn active" data-cat="all"       onclick="filterCards('all',this)"       id="fAll">✦ الكل</button>
+  <button class="filter-btn"        data-cat="fabric"    onclick="filterCards('fabric',this)"     id="fFabric">👕 قماش</button>
+  <button class="filter-btn"        data-cat="hard"      onclick="filterCards('hard',this)"       id="fHard">☕ أسطح صلبة</button>
+  <button class="filter-btn"        data-cat="paper"     onclick="filterCards('paper',this)"      id="fPaper">📄 ورق</button>
+  <button class="filter-btn"        data-cat="specialty" onclick="filterCards('specialty',this)"  id="fSpecialty">✨ خاصة</button>
+</div>
+
+<!-- Cards Grid -->
+<div class="types-grid" id="typesGrid"></div>
+
+<!-- ═══════════════════════════════════════════
+     PAPER SECTION
+════════════════════════════════════════════ -->
+<div style="border-top:1px solid var(--border);background:linear-gradient(180deg,var(--bg2),var(--bg));">
+<div class="paper-section" id="paperSection">
+  <div class="paper-section-header">
+    <div class="paper-section-label">📄 مواد الطباعة</div>
+    <h2 class="paper-section-title" id="paperTitle">أنواع <span class="r">الورق</span> <span class="g">والمواد</span></h2>
+    <p class="paper-section-sub" id="paperSubtitle">دليل شامل لجميع أنواع الورق والمواد المتوفرة لدينا — من A4 اليومي إلى الفينيل الاحترافي</p>
+  </div>
+
+  <!-- Category Tabs -->
+  <div class="paper-tabs" id="paperTabs">
+    <button class="paper-tab active" data-pcat="all"      onclick="filterPaper('all',this)"      id="ptAll">✦ الكل</button>
+    <button class="paper-tab"        data-pcat="sizes"    onclick="filterPaper('sizes',this)"    id="ptSizes">📐 مقاسات</button>
+    <button class="paper-tab"        data-pcat="standard" onclick="filterPaper('standard',this)" id="ptStd">🗒️ عادي</button>
+    <button class="paper-tab"        data-pcat="cardstock" onclick="filterPaper('cardstock',this)" id="ptCard">🗃️ مقوّى</button>
+    <button class="paper-tab"        data-pcat="special"  onclick="filterPaper('special',this)"  id="ptSpec">✨ خاصة</button>
+    <button class="paper-tab"        data-pcat="sticker"  onclick="filterPaper('sticker',this)"  id="ptStick">🏷️ ملصقات</button>
+    <button class="paper-tab"        data-pcat="banner"   onclick="filterPaper('banner',this)"   id="ptBanner">🪧 بانرات</button>
+    <button class="paper-tab"        data-pcat="photo"    onclick="filterPaper('photo',this)"    id="ptPhoto">🖼️ صور</button>
+    <button class="paper-tab"        data-pcat="gsm"      onclick="filterPaper('gsm',this)"      id="ptGsm">⚖️ GSM</button>
+  </div>
+
+  <!-- 1. Paper Sizes -->
+  <div class="paper-cat" data-pcat="sizes" id="pCatSizes">
+    <div class="paper-cat-header">
+      <div class="paper-cat-icon">📐</div>
+      <div><div class="paper-cat-title" id="pTitleSizes">مقاسات الورق — ISO A Series</div><div class="paper-cat-sub">Paper Sizes</div></div>
+    </div>
+    <div class="paper-items-grid" id="paperGrid_sizes"></div>
+  </div>
+
+  <!-- 2. Standard Paper -->
+  <div class="paper-cat" data-pcat="standard" id="pCatStd">
+    <div class="paper-cat-header">
+      <div class="paper-cat-icon">🗒️</div>
+      <div><div class="paper-cat-title" id="pTitleStd">ورق الطباعة العادي</div><div class="paper-cat-sub">Standard Printing Paper</div></div>
+    </div>
+    <div class="paper-items-grid" id="paperGrid_standard"></div>
+  </div>
+
+  <!-- 3. Cardstock -->
+  <div class="paper-cat" data-pcat="cardstock" id="pCatCard">
+    <div class="paper-cat-header">
+      <div class="paper-cat-icon">🗃️</div>
+      <div><div class="paper-cat-title" id="pTitleCard">الورق المقوّى</div><div class="paper-cat-sub">Cardstock &amp; Board</div></div>
+    </div>
+    <div class="paper-items-grid" id="paperGrid_cardstock"></div>
+  </div>
+
+  <!-- 4. Special Commercial -->
+  <div class="paper-cat" data-pcat="special" id="pCatSpec">
+    <div class="paper-cat-header">
+      <div class="paper-cat-icon">✨</div>
+      <div><div class="paper-cat-title" id="pTitleSpec">أوراق خاصة للطباعة التجارية</div><div class="paper-cat-sub">Commercial Special Papers</div></div>
+    </div>
+    <div class="paper-items-grid" id="paperGrid_special"></div>
+  </div>
+
+  <!-- 5. Sticker -->
+  <div class="paper-cat" data-pcat="sticker" id="pCatStick">
+    <div class="paper-cat-header">
+      <div class="paper-cat-icon">🏷️</div>
+      <div><div class="paper-cat-title" id="pTitleStick">أوراق الملصقات واللاصق</div><div class="paper-cat-sub">Sticker &amp; Label Paper</div></div>
+    </div>
+    <div class="paper-items-grid" id="paperGrid_sticker"></div>
+  </div>
+
+  <!-- 6. Banners -->
+  <div class="paper-cat" data-pcat="banner" id="pCatBanner">
+    <div class="paper-cat-header">
+      <div class="paper-cat-icon">🪧</div>
+      <div><div class="paper-cat-title" id="pTitleBanner">مواد البانرات واللافتات</div><div class="paper-cat-sub">Banner &amp; Signage Materials</div></div>
+    </div>
+    <div class="paper-items-grid" id="paperGrid_banner"></div>
+  </div>
+
+  <!-- 7. Photo -->
+  <div class="paper-cat" data-pcat="photo" id="pCatPhoto">
+    <div class="paper-cat-header">
+      <div class="paper-cat-icon">🖼️</div>
+      <div><div class="paper-cat-title" id="pTitlePhoto">ورق الصور</div><div class="paper-cat-sub">Photo Paper</div></div>
+    </div>
+    <div class="paper-items-grid" id="paperGrid_photo"></div>
+  </div>
+
+  <!-- 8. GSM Scale -->
+  <div class="paper-cat gsm-section" data-pcat="gsm" id="pCatGsm">
+    <div class="paper-cat-header">
+      <div class="paper-cat-icon">⚖️</div>
+      <div><div class="paper-cat-title" id="pTitleGsm">حسب الوزن — GSM</div><div class="paper-cat-sub">Grams per Square Meter</div></div>
+    </div>
+    <div class="gsm-scale">
+      <div class="gsm-title" id="gsmScaleTitle">مقياس الوزن والاستخدام</div>
+      <div class="gsm-track"></div>
+      <div class="gsm-marks" id="gsmMarks"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- CTA -->
+<div class="cta-section">
+  <div class="cta-title" id="ctaTitle">مش عارف أي طريقة تختار؟</div>
+  <p class="cta-sub" id="ctaSub">أخبرنا عن مشروعك وسنرشّدك لأفضل تقنية طباعة تناسب احتياجك وميزانيتك.</p>
+  <button class="btn-gold" id="ctaBtn" onclick="window.location.href='../index.html'">🖨️ احصل على استشارة مجانية</button>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox">
+  <div class="lightbox-backdrop" onclick="closeLightbox()"></div>
+  <div class="lightbox-inner" id="lightboxInner">
+    <button class="lb-close" onclick="closeLightbox()">✕</button>
+    <div id="lbContent"></div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  IMAGE MAP — maps card index to image path
+// ══════════════════════════════════════════
+const CARD_IMAGES = [
+  '../assets/images/print_tipes/DTG_Printing_Ai.webp',        // 0 DTG
+  '../assets/images/print_tipes/Screen_Printing.webp',        // 1 Screen Print
+  '../assets/images/print_tipes/Embroidery_printing.webp',    // 2 Embroidery
+  '../assets/images/print_tipes/Thermal_Transfer.gif',        // 3 Thermal Transfer
+  '../assets/images/print_tipes/Dye_Sublimation_Ai.webp',     // 4 Sublimation
+  '../assets/images/print_tipes/Vinyl_Cutting.webp',          // 5 Vinyl
+  '../assets/images/print_tipes/UV_Printing.webp',            // 6 UV
+  '../assets/images/print_tipes/Laser_Engraving.webp',        // 7 Laser
+  '../assets/images/print_tipes/Screen_Printing.webp',        // 8 Offset (fallback)
+];
+
+// ══════════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════════
+const CARDS = [
+  {
+    cat:'fabric', icon:'💧', badge:{type:'popular'},
+    ar:{title:'طباعة DTG',sub:'مباشرة على القماش',
+        desc:'تقنية DTG تستخدم رؤوس حبر نفاثة تطبع مباشرة على القماش. تنتج جودة صور فوتوغرافية بألوان كاملة دون تكلفة إعداد — مثالية للقطع الفردية والكميات الصغيرة ذات التصاميم المعقدة.',
+        surfaces:'ما يمكن طباعته:',
+        chips:['👕 تيشرتات','🧥 هوديات','👗 فساتين','🎽 بولو','👜 توت باغ'],
+        pros:['بدون حد أدنى للطلب','ألوان كاملة وجودة عالية','ناعم على القماش','أحبار مائية صديقة للبيئة'],
+        cons:['الأفضل على القماش الفاتح أو الأبيض'],
+        price:'ابتداءً من', useBtn:'استخدم هذا النوع', consultBtn:'استشارة مجانية'},
+    en:{title:'DTG Printing',sub:'Direct to Garment',
+        desc:'DTG uses inkjet technology to print directly onto fabric. It produces photo-quality, full-color prints with no setup cost — perfect for single items or small batches with complex designs.',
+        surfaces:'What you can print on:',
+        chips:['👕 T-Shirts','🧥 Hoodies','👗 Dresses','🎽 Polo Shirts','👜 Tote Bags'],
+        pros:['No minimum order','Full color, photo-quality','Soft feel on fabric','Eco-friendly water-based inks'],
+        cons:['Best on light or white fabric'],
+        price:'From', useBtn:'Use This Type', consultBtn:'Free Consultation'},
+    fr:{title:'Impression DTG',sub:'Direct sur Tissu',
+        desc:'La DTG utilise des têtes d\'impression à jet d\'encre directement sur le tissu. Elle produit une qualité photo avec des couleurs complètes, sans frais de configuration — idéale pour les petites séries.',
+        surfaces:'Ce que vous pouvez imprimer:',
+        chips:['👕 T-Shirts','🧥 Hoodies','👗 Robes','🎽 Polos','👜 Tote Bags'],
+        pros:['Pas de minimum de commande','Couleurs complètes, qualité photo','Toucher doux sur tissu','Encres écologiques à base d\'eau'],
+        cons:['Meilleur sur tissu clair ou blanc'],
+        price:'À partir de', useBtn:'Utiliser ce type', consultBtn:'Consultation gratuite'},
+    priceVal:'800 DZD',
+  },
+  {
+    cat:'fabric', icon:'🖼️', badge:{type:'popular'},
+    ar:{title:'طباعة سيلك سكرين',sub:'سيريغرافي',
+        desc:'تقنية السيلك سكرين تدفع الحبر عبر شبكة إسطمبة على السطح. تنتج ألواناً زاهية وطويلة الأمد — الأرخص سعراً للكميات الكبيرة والخيار الكلاسيكي للستريت ويير والبضائع التجارية.',
+        surfaces:'ما يمكن طباعته:',
+        chips:['👕 تيشرتات','🧢 كابات','👜 حقائب','🧥 هوديات','📋 بوسترات'],
+        pros:['ألوان شديدة الزهو','متانة استثنائية — 100+ غسلة','أفضل سعر للكميات الكبيرة'],
+        cons:['يُفضّل طلب كميات لا تقل عن 12 قطعة','محدود بـ 4–6 ألوان لكل تصميم'],
+        price:'ابتداءً من', useBtn:'استخدم هذا النوع', consultBtn:'استشارة مجانية'},
+    en:{title:'Screen Printing',sub:'Silkscreen / Sérigraphie',
+        desc:'Screen printing pushes ink through a mesh stencil onto the surface. It produces vibrant, long-lasting results and is cost-effective for large quantities. Classic choice for streetwear and brand merchandise.',
+        surfaces:'What you can print on:',
+        chips:['👕 T-Shirts','🧢 Caps','👜 Bags','🧥 Hoodies','📋 Posters'],
+        pros:['Extremely vibrant colors','Very durable — lasts 100+ washes','Best price for bulk orders'],
+        cons:['Minimum quantity recommended (12+)','Limited to 4–6 colors per design'],
+        price:'From', useBtn:'Use This Type', consultBtn:'Free Consultation'},
+    fr:{title:'Sérigraphie',sub:'Screen Printing',
+        desc:'La sérigraphie pousse l\'encre à travers un pochoir maillé. Elle produit des résultats vifs et durables, économique pour les grandes quantités. Choix classique pour le streetwear et le merchandising.',
+        surfaces:'Ce que vous pouvez imprimer:',
+        chips:['👕 T-Shirts','🧢 Casquettes','👜 Sacs','🧥 Hoodies','📋 Affiches'],
+        pros:['Couleurs extrêmement vives','Très durable — 100+ lavages','Meilleur prix pour les grosses quantités'],
+        cons:['Quantité minimum recommandée (12+)','Limité à 4–6 couleurs par design'],
+        price:'À partir de', useBtn:'Utiliser ce type', consultBtn:'Consultation gratuite'},
+    priceVal:'400 DZD',
+  },
+  {
+    cat:'fabric', icon:'🧵', badge:{type:'premium'},
+    ar:{title:'التطريز',sub:'Broderie',
+        desc:'التطريز يحيك تصميمك مباشرة في القماش باستخدام خيوط ملونة. يعطي مظهراً فاخراً ثلاثي الأبعاد يعكس الاحترافية — مثالي لشعارات الشركات والبضائع الراقية.',
+        surfaces:'ما يمكن تطريزه:',
+        chips:['🧢 كابات','👕 بولو','🧥 جاكيتات','👜 حقائب','🎽 يونيفورمات'],
+        pros:['مظهر فاخر واحترافي','متانة استثنائية — يدوم للأبد','ملمس بارز ثلاثي الأبعاد','مثالي للشعارات والأحرف الأولى'],
+        cons:['غير مناسب للتفاصيل الدقيقة جداً'],
+        price:'ابتداءً من', useBtn:'استخدم هذا النوع', consultBtn:'استشارة مجانية'},
+    en:{title:'Embroidery',sub:'3D Thread Stitching',
+        desc:'Embroidery stitches your design directly into the fabric using colored threads. It creates a premium, 3D textured look that communicates professionalism — ideal for company logos and luxury merchandise.',
+        surfaces:'What you can embroider on:',
+        chips:['🧢 Caps','👕 Polo Shirts','🧥 Jackets','👜 Bags','🎽 Uniforms'],
+        pros:['Luxury, professional appearance','Extremely durable — lasts forever','3D raised texture','Perfect for logos & monograms'],
+        cons:['Not suitable for very fine details'],
+        price:'From', useBtn:'Use This Type', consultBtn:'Free Consultation'},
+    fr:{title:'Broderie',sub:'Couture Fil 3D',
+        desc:'La broderie coud votre design directement dans le tissu avec des fils colorés. Elle crée un aspect premium en relief 3D qui dégage le professionnalisme — idéale pour logos d\'entreprise et merchandising luxe.',
+        surfaces:'Ce que vous pouvez broder:',
+        chips:['🧢 Casquettes','👕 Polos','🧥 Vestes','👜 Sacs','🎽 Uniformes'],
+        pros:['Aspect luxueux et professionnel','Extrêmement durable — dure toujours','Texture en relief 3D','Parfait pour logos et monogrammes'],
+        cons:['Non adapté aux très fins détails'],
+        price:'À partir de', useBtn:'Utiliser ce type', consultBtn:'Consultation gratuite'},
+    priceVal:'1500 DZD',
+  },
+  {
+    cat:'fabric', icon:'🌡️', badge:null,
+    ar:{title:'نقل الحرارة',sub:'Thermal Transfer',
+        desc:'يُطبع التصميم على ورق خاص ثم يُضغط بالحرارة على القماش. ممتاز للطباعة الكاملة الألوان بما فيها الصور، ويعمل على أنواع كثيرة من القماش بما فيها البوليستر.',
+        surfaces:'ما يمكن طباعته:',
+        chips:['👕 تيشرتات','🧥 هوديات','🧢 كابات','🎽 يرسيهات رياضية','👜 حقائب'],
+        pros:['ألوان كاملة وجودة فوتوغرافية','يعمل على البوليستر والخلطات','تسليم سريع'],
+        cons:['أقل متانة من السيلك سكرين'],
+        price:'ابتداءً من', useBtn:'استخدم هذا النوع', consultBtn:'استشارة مجانية'},
+    en:{title:'Thermal Transfer',sub:'Heat Transfer Printing',
+        desc:'A design is printed on special transfer paper, then heat-pressed onto the fabric. Great for full-color prints including photos, and works on many fabric types including polyester.',
+        surfaces:'What you can print on:',
+        chips:['👕 T-Shirts','🧥 Hoodies','🧢 Caps','🎽 Sports Jerseys','👜 Bags'],
+        pros:['Full color & photographic quality','Works on polyester & blends','Fast turnaround'],
+        cons:['Less durable than screen print'],
+        price:'From', useBtn:'Use This Type', consultBtn:'Free Consultation'},
+    fr:{title:'Transfert Thermique',sub:'Heat Transfer',
+        desc:'Un design est imprimé sur papier spécial puis pressé à chaud sur le tissu. Idéal pour les impressions pleine couleur incluant des photos, fonctionne sur polyester et mélanges.',
+        surfaces:'Ce que vous pouvez imprimer:',
+        chips:['👕 T-Shirts','🧥 Hoodies','🧢 Casquettes','🎽 Maillots Sport','👜 Sacs'],
+        pros:['Pleine couleur et qualité photo','Fonctionne sur polyester et mélanges','Délai rapide'],
+        cons:['Moins durable que la sérigraphie'],
+        price:'À partir de', useBtn:'Utiliser ce type', consultBtn:'Consultation gratuite'},
+    priceVal:'600 DZD',
+  },
+  {
+    cat:'fabric hard', icon:'🎨', badge:{type:'popular'},
+    ar:{title:'الطباعة بالتسامي',sub:'Sublimation',
+        desc:'التسامي يحوّل الصبغة إلى غاز يرتبط بشكل دائم بألياف البوليستر. النتيجة طباعة زاهية من حافة لحافة لا تتشقق أو تتقشر أبداً — مثالية للطباعة الشاملة والملابس الرياضية.',
+        surfaces:'ما يمكن طباعته:',
+        chips:['🎽 يرسيهات رياضية','☕ أكواب','🖼️ لوحات صور','🧢 كابات','🏅 جوائز'],
+        pros:['طباعة شاملة من حافة لحافة','لا تتلاشى أو تتشقق أو تتقشر','جودة واقعية فوتوغرافية'],
+        cons:['تعمل فقط على البوليستر أو الأسطح المطلية'],
+        price:'ابتداءً من', useBtn:'استخدم هذا النوع', consultBtn:'استشارة مجانية'},
+    en:{title:'Dye Sublimation',sub:'Sublimation Transfer',
+        desc:'Sublimation converts dye into gas that bonds permanently with polyester fibers. The result is a vibrant, edge-to-edge print that never cracks or peels — perfect for all-over prints and sportswear.',
+        surfaces:'What you can print on:',
+        chips:['🎽 Sports Jerseys','☕ Mugs','🖼️ Photo Panels','🧢 Caps','🏅 Awards'],
+        pros:['Edge-to-edge (all-over) printing','Never fades, cracks or peels','Photo-realistic quality'],
+        cons:['Only works on polyester or coated surfaces'],
+        price:'From', useBtn:'Use This Type', consultBtn:'Free Consultation'},
+    fr:{title:'Sublimation',sub:'Transfert par Sublimation',
+        desc:'La sublimation convertit la teinture en gaz qui se lie définitivement aux fibres polyester. Résultat : impression bord à bord qui ne craque ni ne pèle jamais — parfait pour l\'impression totale et le sportswear.',
+        surfaces:'Ce que vous pouvez imprimer:',
+        chips:['🎽 Maillots Sport','☕ Tasses','🖼️ Panneaux Photo','🧢 Casquettes','🏅 Récompenses'],
+        pros:['Impression bord à bord (totale)','Ne décolore, ne craque ni ne pèle jamais','Qualité photoréaliste'],
+        cons:['Uniquement sur polyester ou surfaces enduites'],
+        price:'À partir de', useBtn:'Utiliser ce type', consultBtn:'Consultation gratuite'},
+    priceVal:'700 DZD',
+  },
+  {
+    cat:'specialty', icon:'✂️', badge:{type:'new'},
+    ar:{title:'قص الفينيل',sub:'Heat Transfer Vinyl',
+        desc:'يُقطع التصميم من ورق فينيل ملوّن ثم يُضغط بالحرارة على القماش. يعطي خطوطاً نظيفة وحادة مثالية للنصوص والشعارات والتصاميم الهندسية. متوفر بتشطيبات معدنية وجلتر وعاكسة للضوء.',
+        surfaces:'ما يمكن تطبيقه على:',
+        chips:['👕 تيشرتات','🧥 هوديات','🧢 كابات','👟 أحذية','🪟 ملصقات'],
+        pros:['حواف حادة ونظيفة','خيارات معدنية وجلتر','رائع للنصوص والشعارات'],
+        cons:['محدود بالألوان الصلبة (لا تدرجات)'],
+        price:'ابتداءً من', useBtn:'استخدم هذا النوع', consultBtn:'استشارة مجانية'},
+    en:{title:'Vinyl Cutting',sub:'Heat Transfer Vinyl',
+        desc:'Designs are cut from colored vinyl sheets and heat-pressed onto the fabric. Creates clean, crisp lines perfect for text, logos, and geometric designs. Available in metallic, glitter, and reflective finishes.',
+        surfaces:'What you can apply on:',
+        chips:['👕 T-Shirts','🧥 Hoodies','🧢 Caps','👟 Shoes','🪟 Stickers'],
+        pros:['Sharp, clean edges','Metallic & glitter options','Great for text & logos'],
+        cons:['Limited to solid colors (no gradients)'],
+        price:'From', useBtn:'Use This Type', consultBtn:'Free Consultation'},
+    fr:{title:'Découpe Vinyle',sub:'Vinyle Thermocollant',
+        desc:'Les designs sont découpés dans des feuilles de vinyle coloré puis pressés à chaud. Crée des lignes nettes et précises — parfait pour textes, logos et formes géométriques. Disponible en finitions métalliques et paillettes.',
+        surfaces:'Ce que vous pouvez appliquer:',
+        chips:['👕 T-Shirts','🧥 Hoodies','🧢 Casquettes','👟 Chaussures','🪟 Stickers'],
+        pros:['Bords nets et précis','Options métalliques et paillettes','Idéal pour textes et logos'],
+        cons:['Limité aux couleurs unies (pas de dégradés)'],
+        price:'À partir de', useBtn:'Utiliser ce type', consultBtn:'Consultation gratuite'},
+    priceVal:'500 DZD',
+  },
+  {
+    cat:'hard specialty', icon:'🔵', badge:{type:'premium'},
+    ar:{title:'الطباعة بالأشعة فوق البنفسجية',sub:'UV Inkjet',
+        desc:'تُعالج طابعات UV الحبرَ فورياً باستخدام الضوء فوق البنفسجي. يتيح ذلك الطباعة على أي سطح صلب تقريباً — زجاج، معدن، خشب، بلاستيك — بمتانة استثنائية وتأثيرات ثلاثية الأبعاد اختيارية.',
+        surfaces:'ما يمكن طباعته:',
+        chips:['📱 حافظات هواتف','🖼️ لوحات خشبية','🪟 زجاج','🔑 مفاتيح','☕ أكواب','💼 جلد'],
+        pros:['يطبع على تقريباً أي سطح','مقاوم للماء والخدش','خيار نسيج ثلاثي الأبعاد','حبر أبيض على الأسطح الداكنة'],
+        cons:[],
+        price:'ابتداءً من', useBtn:'استخدم هذا النوع', consultBtn:'استشارة مجانية'},
+    en:{title:'UV Printing',sub:'Ultraviolet Inkjet',
+        desc:'UV printers cure ink instantly using ultraviolet light. This allows printing on virtually any rigid surface — glass, metal, wood, plastic — with incredible durability and optionally raised (3D) texture effects.',
+        surfaces:'What you can print on:',
+        chips:['📱 Phone Cases','🖼️ Wood Panels','🪟 Glass','🔑 Keychains','☕ Mugs','💼 Leather'],
+        pros:['Prints on almost any surface','Waterproof & scratch resistant','Optional 3D raised texture','White ink on dark surfaces'],
+        cons:[],
+        price:'From', useBtn:'Use This Type', consultBtn:'Free Consultation'},
+    fr:{title:'Impression UV',sub:'UV Ultraviolet Inkjet',
+        desc:'Les imprimantes UV sèchent l\'encre instantanément avec de la lumière ultraviolette. Cela permet d\'imprimer sur presque toute surface rigide — verre, métal, bois, plastique — avec une durabilité incroyable.',
+        surfaces:'Ce que vous pouvez imprimer:',
+        chips:['📱 Coques Téléphone','🖼️ Panneaux Bois','🪟 Verre','🔑 Porte-clés','☕ Tasses','💼 Cuir'],
+        pros:['Imprime sur presque toute surface','Imperméable et résistant aux rayures','Texture en relief 3D optionnelle','Encre blanche sur surfaces sombres'],
+        cons:[],
+        price:'À partir de', useBtn:'Utiliser ce type', consultBtn:'Consultation gratuite'},
+    priceVal:'1200 DZD',
+  },
+  {
+    cat:'hard specialty', icon:'🔆', badge:{type:'premium'},
+    ar:{title:'النقش بالليزر',sub:'Laser Engraving',
+        desc:'شعاع الليزر يبخّر سطح المادة لينقش تصميمك بشكل دائم. يُنتج علامات دقيقة للغاية لا تتلاشى أبداً — مثالي للجوائز والهدايا والإكسسوارات ذات العلامة التجارية.',
+        surfaces:'ما يمكن نقشه:',
+        chips:['🪵 خشب','🔑 معدن','🪨 حجر','🔦 أكريليك','👜 جلد','☕ أكواب','🏅 ميداليات'],
+        pros:['دائم — لا يتلاشى أبداً','دقة استثنائية في التفاصيل','جودة هدايا راقية','يعمل على مواد متعددة'],
+        cons:[],
+        price:'ابتداءً من', useBtn:'استخدم هذا النوع', consultBtn:'استشارة مجانية'},
+    en:{title:'Laser Engraving',sub:'Laser Cutting & Marking',
+        desc:'A laser beam vaporizes the material surface to permanently engrave your design. Produces incredibly precise, permanent markings that never fade — ideal for awards, gifts, and branded accessories.',
+        surfaces:'What you can engrave on:',
+        chips:['🪵 Wood','🔑 Metal','🪨 Stone','🔦 Acrylic','👜 Leather','☕ Mugs','🏅 Medals'],
+        pros:['Permanent — never fades','Incredibly precise detail','Premium gift quality','Works on many materials'],
+        cons:[],
+        price:'From', useBtn:'Use This Type', consultBtn:'Free Consultation'},
+    fr:{title:'Gravure Laser',sub:'Découpe & Marquage Laser',
+        desc:'Un faisceau laser vaporise la surface du matériau pour graver définitivement votre design. Produit des marquages permanents d\'une précision incroyable — idéal pour récompenses, cadeaux et accessoires de marque.',
+        surfaces:'Ce que vous pouvez graver:',
+        chips:['🪵 Bois','🔑 Métal','🪨 Pierre','🔦 Acrylique','👜 Cuir','☕ Tasses','🏅 Médailles'],
+        pros:['Permanent — ne s\'efface jamais','Précision de détail incroyable','Qualité cadeau premium','Fonctionne sur de nombreux matériaux'],
+        cons:[],
+        price:'À partir de', useBtn:'Utiliser ce type', consultBtn:'Consultation gratuite'},
+    priceVal:'1000 DZD',
+  },
+  {
+    cat:'paper', icon:'📄', badge:{type:'popular'},
+    ar:{title:'الطباعة الأوفست',sub:'Commercial Printing',
+        desc:'الأوفست ينقل الحبر من صفيحة إلى بطانة مطاطية ثم على الورق. إنه المعيار الذهبي للطباعة الورقية عالية الجودة بالكميات الكبيرة — تستخدمه دور النشر والمعلنون المحترفون حول العالم.',
+        surfaces:'ما يمكن طباعته:',
+        chips:['📋 فلايرات','📰 بروشورات','📚 كتب','📦 تغليف','🪧 بانرات','🗒️ دفاتر'],
+        pros:['دقة ألوان استثنائية','أقل تكلفة لكل وحدة بالكميات الكبيرة','يدعم تشطيبات خاصة (لامع، مات)'],
+        cons:['الأفضل للكميات الكبيرة (50+ قطعة)'],
+        price:'ابتداءً من', useBtn:'استخدم هذا النوع', consultBtn:'استشارة مجانية'},
+    en:{title:'Offset Printing',sub:'Commercial Printing',
+        desc:'Offset printing transfers ink from a plate to a rubber blanket then onto paper. It\'s the gold standard for high-volume, high-quality paper printing — used by professional publishers and advertisers worldwide.',
+        surfaces:'What you can print on:',
+        chips:['📋 Flyers','📰 Brochures','📚 Books','📦 Packaging','🪧 Banners','🗒️ Notebooks'],
+        pros:['Exceptional color accuracy','Lowest cost per unit at scale','Supports special finishes (glossy, matte)'],
+        cons:['Best for high quantities (50+ pcs)'],
+        price:'From', useBtn:'Use This Type', consultBtn:'Free Consultation'},
+    fr:{title:'Impression Offset',sub:'Impression Commerciale',
+        desc:'L\'offset transfère l\'encre d\'une plaque à une blanchet caoutchouc puis sur papier. C\'est le standard d\'or pour l\'impression papier en grand volume — utilisé par les éditeurs et annonceurs professionnels.',
+        surfaces:'Ce que vous pouvez imprimer:',
+        chips:['📋 Flyers','📰 Brochures','📚 Livres','📦 Emballages','🪧 Banderoles','🗒️ Carnets'],
+        pros:['Précision de couleur exceptionnelle','Coût unitaire le plus bas à grande échelle','Finitions spéciales (brillant, mat)'],
+        cons:['Meilleur pour grandes quantités (50+ pcs)'],
+        price:'À partir de', useBtn:'Utiliser ce type', consultBtn:'Consultation gratuite'},
+    priceVal:'100 DZD',
+  },
+];
+
+// ══════════════════════════════════════════
+//  I18N
+// ══════════════════════════════════════════
+const I18N = {
+  ar:{
+    back:'← العودة', heroLabel:'✦ تقنيات الطباعة',
+    heroTitle:'طُرق <span class="r">الطباعة</span> <span class="g">لدينا</span>',
+    heroSub:'من الطباعة المباشرة على القماش إلى النقش بالليزر — نختار التقنية المناسبة لكل منتج.',
+    fAll:'✦ الكل', fFabric:'👕 قماش', fHard:'☕ أسطح صلبة', fPaper:'📄 ورق', fSpecialty:'✨ خاصة',
+    ctaTitle:'مش عارف أي طريقة تختار؟',
+    ctaSub:'أخبرنا عن مشروعك وسنرشّدك لأفضل تقنية طباعة تناسب احتياجك وميزانيتك.',
+    ctaBtn:'🖨️ احصل على استشارة مجانية',
+    clickHint:'انقر للتفاصيل', langLabel:'العربية', settingsLabel:'الإعدادات',
+    popular:'الأكثر طلباً', newTag:'جديد', premiumTag:'بريميوم',
+    statTech:'تقنية طباعة', statDeliv:'أقصى وقت تسليم', statQual:'ضمان الجودة', statPrice:'أسعار محلية',
+    stTitle:'⚙️ الإعدادات', stThemeLabel:'المظهر', stCurrLabel:'العملة', stLangLabel:'اللغة',
+    prosTitle:'المميزات', consTitle:'القيود',
+  },
+  en:{
+    back:'← Back', heroLabel:'✦ Printing Technology',
+    heroTitle:'Our <span class="r">Print</span> <span class="g">Methods</span>',
+    heroSub:'From DTG to laser engraving — we use the right technology for every product, every time.',
+    fAll:'✦ All', fFabric:'👕 Fabric', fHard:'☕ Hard Surfaces', fPaper:'📄 Paper', fSpecialty:'✨ Specialty',
+    ctaTitle:'Not Sure Which Method?',
+    ctaSub:'Tell us about your project and we\'ll recommend the best printing method for your needs and budget.',
+    ctaBtn:'🖨️ Get a Free Consultation',
+    clickHint:'Click for details', langLabel:'English', settingsLabel:'Settings',
+    popular:'POPULAR', newTag:'NEW', premiumTag:'PREMIUM',
+    statTech:'Print Methods', statDeliv:'Max Delivery', statQual:'Quality Guarantee', statPrice:'Local Prices',
+    stTitle:'⚙️ Settings', stThemeLabel:'Theme', stCurrLabel:'Currency', stLangLabel:'Language',
+    prosTitle:'Advantages', consTitle:'Limitations',
+  },
+  fr:{
+    back:'← Retour', heroLabel:'✦ Technologie d\'impression',
+    heroTitle:'Nos <span class="r">Méthodes</span> <span class="g">d\'impression</span>',
+    heroSub:'De la DTG à la gravure laser — nous utilisons la bonne technologie pour chaque produit.',
+    fAll:'✦ Tout', fFabric:'👕 Tissu', fHard:'☕ Surfaces Dures', fPaper:'📄 Papier', fSpecialty:'✨ Spécial',
+    ctaTitle:'Vous ne savez pas quelle méthode choisir?',
+    ctaSub:'Parlez-nous de votre projet et nous recommanderons la meilleure méthode selon vos besoins.',
+    ctaBtn:'🖨️ Obtenir une consultation gratuite',
+    clickHint:'Cliquez pour détails', langLabel:'Français', settingsLabel:'Paramètres',
+    popular:'POPULAIRE', newTag:'NOUVEAU', premiumTag:'PREMIUM',
+    statTech:'Méthodes', statDeliv:'Livraison max', statQual:'Garantie qualité', statPrice:'Prix locaux',
+    stTitle:'⚙️ Paramètres', stThemeLabel:'Thème', stCurrLabel:'Devise', stLangLabel:'Langue',
+    prosTitle:'Avantages', consTitle:'Limitations',
+  },
+};
+
+// ══════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════
+let currentLang = localStorage.getItem('a3m_lang') || 'ar';
+let currentCat  = 'all';
+let currentTheme = localStorage.getItem('a3m_theme') || 'blue-dark';
+let currentCurr  = 'DZD';
+
+// ══════════════════════════════════════════
+//  BADGE
+// ══════════════════════════════════════════
+function badgeHTML(badge, lang) {
+  if (!badge) return '';
+  const t = I18N[lang];
+  const map = {
+    popular:{cls:'badge-popular', txt:t.popular},
+    new:    {cls:'badge-new',     txt:t.newTag},
+    premium:{cls:'badge-premium', txt:t.premiumTag}
+  };
+  const b = map[badge.type];
+  return b ? `<span class="badge-tag ${b.cls}">${b.txt}</span>` : '';
+}
+
+// ══════════════════════════════════════════
+//  RENDER GRID
+// ══════════════════════════════════════════
+function renderGrid(lang) {
+  const grid = document.getElementById('typesGrid');
+  const t = I18N[lang];
+  grid.innerHTML = CARDS.map((card, idx) => {
+    const d = card[lang] || card.en;
+    const cats = card.cat.split(' ');
+    const hide = currentCat !== 'all' && !cats.includes(currentCat) ? 'style="display:none"' : '';
+    const imgFile = CARD_IMAGES[idx];
+    const chips = d.chips.map(c => `<span class="item-chip">${c}</span>`).join('');
+    const pros = d.pros.map(p => `<div class="pro">${p}</div>`).join('');
+    const cons = d.cons.map(c => `<div class="con">${c}</div>`).join('');
+    return `
+      <div class="type-card" data-cat="${card.cat}" data-idx="${idx}" ${hide} onclick="openLightbox(${idx})">
+        <div class="card-image">
+          <img src="${imgFile}" alt="${d.title}" loading="lazy" onerror="this.style.display='none'"/>
+          <div class="card-image-overlay"></div>
+          <div class="card-image-badge">${badgeHTML(card.badge, lang)}</div>
+          <div class="card-click-hint">🔍 ${t.clickHint}</div>
+        </div>
+        <div class="card-top">
+          <div class="card-icon-wrap"><div class="card-icon">${card.icon}</div></div>
+          <div>
+            <div class="card-title">${d.title}</div>
+            <div class="card-subtitle">${d.sub}</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <p class="card-desc">${d.desc}</p>
+          <div class="card-items">
+            <div class="card-items-title">${d.surfaces}</div>
+            <div class="items-list">${chips}</div>
+          </div>
+          <div class="card-pros">${pros}${cons}</div>
+        </div>
+        <div class="card-footer">
+          <div class="card-price">${d.price} <span>${card.priceVal}</span></div>
+          <button class="order-btn" onclick="event.stopPropagation();goDesigner(${idx})">${d.useBtn}</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+//  LIGHTBOX
+// ══════════════════════════════════════════
+function openLightbox(idx) {
+  const card = CARDS[idx];
+  const lang = currentLang;
+  const d = card[lang] || card.en;
+  const t = I18N[lang];
+  const imgFile = CARD_IMAGES[idx];
+
+  const prosHTML = d.pros.length ? `
+    <div class="lb-pros-list">
+      <div class="lb-list-title green">✓ ${t.prosTitle}</div>
+      ${d.pros.map(p=>`<div class="lb-pro">${p}</div>`).join('')}
+    </div>` : '';
+
+  const consHTML = d.cons.length ? `
+    <div class="lb-cons-list">
+      <div class="lb-list-title red">✕ ${t.consTitle}</div>
+      ${d.cons.map(c=>`<div class="lb-con">${c}</div>`).join('')}
+    </div>` : '';
+
+  const chips = d.chips.map(c=>`<span class="lb-chip">${c}</span>`).join('');
+
+  document.getElementById('lbContent').innerHTML = `
+    <div style="position:relative">
+      <img class="lb-image" src="${imgFile}" alt="${d.title}" onerror="this.style.height='120px';this.style.background='var(--card)'"/>
+      <div class="lb-image-overlay"></div>
+    </div>
+    <div class="lb-body">
+      <div class="lb-header">
+        <div class="lb-title-wrap">
+          <div class="lb-title">${d.title} ${badgeHTML(card.badge, lang)}</div>
+          <div class="lb-sub">${d.sub}</div>
+        </div>
+        <div class="lb-price-wrap">
+          <div class="lb-price-from">${d.price}</div>
+          <div class="lb-price-val">${card.priceVal}</div>
+        </div>
+      </div>
+      <div class="lb-divider"></div>
+      <p class="lb-desc">${d.desc}</p>
+      <div class="lb-section-title">${d.surfaces}</div>
+      <div class="lb-chips">${chips}</div>
+      ${(d.pros.length || d.cons.length) ? `<div class="lb-pros-cons">${prosHTML}${consHTML}</div>` : ''}
+      <div class="lb-cta">
+        <button class="lb-use-btn" onclick="closeLightbox();goDesigner(${idx})">🎨 ${d.useBtn}</button>
+        <button class="lb-consult-btn" onclick="closeLightbox();window.location.href='../index.html'">${d.consultBtn}</button>
+      </div>
+    </div>`;
+
+  document.getElementById('lightbox').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function goDesigner(idx) {
+  const card = CARDS[idx];
+  const d = card[currentLang] || card.en;
+  // Store selected print type and go to designer
+  try { localStorage.setItem('a3m_print_type', d.title); } catch(e){}
+  window.location.href='./designer-modal-enhanced.html';
+
+}
+
+// ══════════════════════════════════════════
+//  LANG
+// ══════════════════════════════════════════
+function applyLang(lang) {
+  currentLang = lang;
+  try { localStorage.setItem('a3m_lang', lang); } catch(e){}
+  const t = I18N[lang];
+  document.documentElement.lang = lang;
+  document.documentElement.dir  = lang === 'ar' ? 'rtl' : 'ltr';
+  const ids = {
+    backBtn:t.back, heroLabel:t.heroLabel, heroSub:t.heroSub,
+    fAll:t.fAll, fFabric:t.fFabric, fHard:t.fHard, fPaper:t.fPaper, fSpecialty:t.fSpecialty,
+    ctaTitle:t.ctaTitle, ctaSub:t.ctaSub, ctaBtn:t.ctaBtn,
+    langLabel:t.langLabel, settingsLabel:t.settingsLabel,
+    statTech:t.statTech, statDeliv:t.statDeliv, statQual:t.statQual, statPrice:t.statPrice,
+    stTitle:t.stTitle, stThemeLabel:t.stThemeLabel, stCurrLabel:t.stCurrLabel, stLangLabel:t.stLangLabel,
+  };
+  for (const [id, val] of Object.entries(ids)) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  }
+  const heroTitleEl = document.getElementById('heroTitle');
+  if (heroTitleEl) heroTitleEl.innerHTML = t.heroTitle;
+  document.querySelectorAll('.lang-opt').forEach(o => o.classList.toggle('active', o.dataset.lang === lang));
+  renderGrid(lang);
+  renderPaperSection(lang);
+}
+
+function filterCards(cat, btn) {
+  currentCat = cat;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.type-card').forEach(card => {
+    if (cat === 'all') { card.style.display = ''; return; }
+    const cats = (card.getAttribute('data-cat') || '').split(' ');
+    card.style.display = cats.includes(cat) ? '' : 'none';
+  });
+}
+
+function toggleLangDrop() {
+  document.getElementById('langDrop').classList.toggle('open');
+}
+function setPageLang(lang) {
+  document.getElementById('langDrop').classList.remove('open');
+  applyLang(lang);
+}
+
+document.addEventListener('click', e => {
+  const wrap = document.getElementById('langWrap');
+  if (wrap && !wrap.contains(e.target)) document.getElementById('langDrop').classList.remove('open');
+});
+
+// ══════════════════════════════════════════
+//  SETTINGS
+// ══════════════════════════════════════════
+function openSettings() {
+  document.getElementById('settingsOverlay').classList.add('open');
+  // Highlight active theme
+  document.querySelectorAll('[data-theme]').forEach(el =>
+    el.classList.toggle('active', el.dataset.theme === currentTheme));
+  document.querySelectorAll('[data-curr]').forEach(el =>
+    el.classList.toggle('active', el.dataset.curr === currentCurr));
+  document.querySelectorAll('[data-slang]').forEach(el =>
+    el.classList.toggle('active', el.dataset.slang === currentLang));
+}
+function closeSettings() {
+  document.getElementById('settingsOverlay').classList.remove('open');
+}
+function closeSettingsOutside(e) {
+  if (e.target === document.getElementById('settingsOverlay')) closeSettings();
+}
+function pickTheme(theme, el) {
+  currentTheme = theme;
+  document.body.className = theme;
+  try { localStorage.setItem('a3m_theme', theme); } catch(e){}
+  document.querySelectorAll('[data-theme]').forEach(o => o.classList.toggle('active', o.dataset.theme === theme));
+}
+function pickCurr(curr, el) {
+  currentCurr = curr;
+  document.querySelectorAll('[data-curr]').forEach(o => o.classList.toggle('active', o.dataset.curr === curr));
+}
+function updateSettingsLangOpts(lang) {
+  document.querySelectorAll('[data-slang]').forEach(el =>
+    el.classList.toggle('active', el.dataset.slang === lang));
+}
+
+// ══════════════════════════════════════════
+//  PAPER DATA
+// ══════════════════════════════════════════
+const PAPER_DATA = {
+  sizes: [
+    { name:'A0', ar:'ورق A0', desc:{ar:'بوسترات هندسية ضخمة — 841×1189mm',en:'Giant engineering posters — 841×1189mm',fr:'Affiches géantes — 841×1189mm'}, tags:['841×1189mm','بوسترات كبيرة'] },
+    { name:'A1', ar:'ورق A1', desc:{ar:'بوسترات جدارية كبيرة — 594×841mm',en:'Large wall posters — 594×841mm',fr:'Grandes affiches murales — 594×841mm'}, tags:['594×841mm','بوسترات'] },
+    { name:'A2', ar:'ورق A2', desc:{ar:'بوسترات متوسطة ومخططات — 420×594mm',en:'Medium posters & plans — 420×594mm',fr:'Affiches moyennes — 420×594mm'}, tags:['420×594mm','مخططات'] },
+    { name:'A3', ar:'ورق A3', desc:{ar:'بوسترات صغيرة وكتالوجات — 297×420mm',en:'Small posters & catalogs — 297×420mm',fr:'Petites affiches — 297×420mm'}, tags:['297×420mm','كتالوجات'] },
+    { name:'A4', ar:'ورق A4', desc:{ar:'الأكثر شيوعاً — مكاتب وطباعة يومية — 210×297mm',en:'Most common — office & daily printing — 210×297mm',fr:'Le plus courant — bureaux — 210×297mm'}, tags:['210×297mm','الأكثر شيوعاً'] },
+    { name:'A5', ar:'ورق A5', desc:{ar:'مطويات ودفاتر صغيرة — 148×210mm',en:'Flyers & small notebooks — 148×210mm',fr:'Flyers & carnets — 148×210mm'}, tags:['148×210mm','مطويات'] },
+    { name:'A6', ar:'ورق A6', desc:{ar:'بطاقات بريدية وكروت — 105×148mm',en:'Postcards & cards — 105×148mm',fr:'Cartes postales — 105×148mm'}, tags:['105×148mm','بطاقات'] },
+    { name:'Letter', ar:'ورق رسالة', desc:{ar:'المقياس الأمريكي الشائع — 216×279mm',en:'US standard size — 216×279mm',fr:'Format américain — 216×279mm'}, tags:['216×279mm','أمريكي'] },
+    { name:'Legal', ar:'ورق قانوني', desc:{ar:'للوثائق القانونية — 216×356mm',en:'Legal documents — 216×356mm',fr:'Documents légaux — 216×356mm'}, tags:['216×356mm','قانوني'] },
+    { name:'Tabloid', ar:'تابلويد', desc:{ar:'صحف وملصقات كبيرة — 279×432mm',en:'Newspapers & large posters — 279×432mm',fr:'Journaux & affiches — 279×432mm'}, tags:['279×432mm','صحفي'] },
+  ],
+  standard: [
+    { name:'Bond Paper', ar:'ورق عادي / مكتبي', desc:{ar:'الورق الأبيض المعتاد للطابعات والمكاتب',en:'Standard white paper for printers & offices',fr:'Papier blanc standard pour imprimantes'}, tags:['80gsm','يومي'] },
+    { name:'One-Sided Paper', ar:'ورق طباعة وجه واحد', desc:{ar:'مُحسَّن للطباعة على وجه واحد فقط بجودة أعلى',en:'Optimized for single-side printing with higher quality',fr:'Optimisé pour impression recto uniquement'}, tags:['90-100gsm','جودة عالية'] },
+    { name:'Two-Sided Paper', ar:'ورق طباعة وجهين', desc:{ar:'يدعم الطباعة على كلا الوجهين دون نضوح الحبر',en:'Supports double-sided printing without ink bleed',fr:'Supporte l\'impression recto-verso'}, tags:['80-100gsm','وجهين'] },
+    { name:'Matte Paper', ar:'ورق مطفي', desc:{ar:'سطح غير لامع يقلل الانعكاسات — مثالي للقراءة',en:'Non-glossy surface reduces glare — ideal for reading',fr:'Surface mate sans reflets — idéal lecture'}, tags:['مطفي','قراءة'] },
+    { name:'Glossy Paper', ar:'ورق لامع', desc:{ar:'سطح لامع يجعل الألوان أكثر حيوية وبريقاً',en:'Shiny surface makes colors more vivid & vibrant',fr:'Surface brillante — couleurs plus vives'}, tags:['لامع','ألوان'] },
+    { name:'Satin / Semi-Gloss', ar:'نصف لامع / ساتان', desc:{ar:'وسط بين اللامع والمطفي — متعدد الاستخدامات',en:'Between glossy & matte — versatile use',fr:'Entre brillant et mat — polyvalent'}, tags:['ساتان','متوازن'] },
+  ],
+  cardstock: [
+    { name:'Cardstock', ar:'ورق مقوّى', desc:{ar:'ورق سميك للطباعة الاحترافية — كروت ودعوات',en:'Thick paper for professional printing — cards & invitations',fr:'Papier épais pour cartes & invitations'}, tags:['200-300gsm','كروت'] },
+    { name:'Bristol Board', ar:'بريستول / كرتون ناعم', desc:{ar:'ورق مقوّى ناعم يُستخدم في الفن والطباعة الفنية',en:'Smooth thick board used in art & fine printing',fr:'Carton lisse pour art & impression fine'}, tags:['200-250gsm','فني'] },
+    { name:'Cover Stock', ar:'ورق غلاف', desc:{ar:'مثالي لأغلفة الكتب والمطبوعات',en:'Perfect for book covers & publications',fr:'Idéal pour couvertures de livres'}, tags:['250-300gsm','أغلفة'] },
+    { name:'Art Board', ar:'لوح فني', desc:{ar:'لوح سميك للرسم والطباعة الفنية عالية الجودة',en:'Thick board for drawing & high-quality artistic printing',fr:'Carton épais pour dessin & impression artistique'}, tags:['300+gsm','فني'] },
+    { name:'Corrugated Cardboard', ar:'كرتون مموّج', desc:{ar:'كرتون مموّج للتغليف والشحن — متين وصديق للبيئة',en:'Corrugated board for packaging & shipping — durable & eco',fr:'Carton ondulé pour emballage & expédition'}, tags:['تغليف','شحن'] },
+  ],
+  special: [
+    { name:'Coated Paper', ar:'ورق مطلي', desc:{ar:'ورق مطلي بطبقة تُحسّن جودة الطباعة والألوان',en:'Paper coated with a layer that improves print quality & colors',fr:'Papier couché qui améliore qualité & couleurs'}, tags:['مطلي','احترافي'] },
+    { name:'Uncoated Paper', ar:'ورق غير مطلي', desc:{ar:'ورق طبيعي بدون طلاء — ملمس حقيقي ودافئ',en:'Natural paper without coating — real warm texture',fr:'Papier naturel sans enduction — texture chaude'}, tags:['طبيعي','دافئ'] },
+    { name:'Couché Paper', ar:'ورق كوشيه', desc:{ar:'ورق كوشيه الاحترافي الشائع في المطابع التجارية الكبرى',en:'Professional couché paper used in major commercial printing',fr:'Papier couché professionnel des grandes imprimeries'}, tags:['كوشيه','تجاري'] },
+    { name:'Textured Paper', ar:'ورق محبّب / ملمّس', desc:{ar:'ورق بنسيج مميز يُضفي طابعاً فاخراً على المطبوعات',en:'Paper with distinctive texture for a luxury feel',fr:'Papier texturé pour un aspect luxueux'}, tags:['ملمّس','فاخر'] },
+    { name:'Recycled Paper', ar:'ورق معاد تدويره', desc:{ar:'ورق صديق للبيئة من مواد معادة التدوير',en:'Eco-friendly paper from recycled materials',fr:'Papier écologique issu de matières recyclées'}, tags:['بيئي','معاد تدوير'] },
+  ],
+  sticker: [
+    { name:'Self-Adhesive Paper', ar:'أوتوكولان / ورق لاصق', desc:{ar:'ورق لاصق كلاسيكي متعدد الاستخدامات',en:'Classic adhesive paper for multiple uses',fr:'Papier auto-collant classique multi-usages'}, tags:['لاصق','متعدد'] },
+    { name:'Sticker Paper', ar:'ورق ملصقات', desc:{ar:'ورق ملصقات عالي الجودة للطابعات العادية',en:'High-quality sticker paper for regular printers',fr:'Papier autocollant haute qualité'}, tags:['ملصقات','طابعة عادية'] },
+    { name:'Vinyl Sticker', ar:'فينيل لاصق', desc:{ar:'فينيل لاصق متين مقاوم للماء والخدش — للاستخدام الخارجي',en:'Durable waterproof scratch-resistant vinyl — outdoor use',fr:'Vinyle adhésif résistant à l\'eau & rayures'}, tags:['فينيل','خارجي','مقاوم للماء'] },
+    { name:'Label Paper', ar:'ورق ليبل / ملصقات تسمية', desc:{ar:'ورق ليبل للتسميات والتعريفات في المخازن والمنتجات',en:'Label paper for product identification & warehouse tagging',fr:'Papier étiquette pour identification produits'}, tags:['تسمية','منتجات'] },
+  ],
+  banner: [
+    { name:'Vinyl Banner', ar:'فينيل بانر', desc:{ar:'مادة فينيل متينة للبانرات الخارجية والداخلية',en:'Durable vinyl material for indoor & outdoor banners',fr:'Vinyle durable pour banderoles intérieures & extérieures'}, tags:['فينيل','خارجي','داخلي'] },
+    { name:'PVC Sheet', ar:'لوح PVC', desc:{ar:'لوح بلاستيكي صلب للإعلانات واللافتات الدائمة',en:'Rigid plastic sheet for permanent signage & advertising',fr:'Plaque plastique rigide pour affichage permanent'}, tags:['PVC','صلب','دائم'] },
+    { name:'Foam Board', ar:'فوم بورد', desc:{ar:'لوح إسفنجي خفيف للعروض والديكورات الداخلية',en:'Lightweight foam board for displays & indoor decoration',fr:'Plaque en mousse légère pour présentations'}, tags:['خفيف','عروض','ديكور'] },
+    { name:'Canvas', ar:'قماش كانفس للطباعة', desc:{ar:'قماش فني للطباعة الفوتوغرافية والفنية — للتعليق الجداري',en:'Art canvas for photographic & artistic printing — wall hanging',fr:'Toile artistique pour impression photo & art mural'}, tags:['كانفس','فني','صور'] },
+  ],
+  photo: [
+    { name:'Glossy Photo Paper', ar:'ورق صور لامع', desc:{ar:'ورق صور لامع يُحقق ألواناً زاهية وتباين عالٍ',en:'Glossy photo paper for vibrant colors & high contrast',fr:'Papier photo brillant — couleurs vives & contraste élevé'}, tags:['لامع','صور','كثافة عالية'] },
+    { name:'Matte Photo Paper', ar:'ورق صور مطفي', desc:{ar:'ورق صور مطفي بدون انعكاسات — مثالي للإطارات',en:'Matte photo paper with no glare — perfect for frames',fr:'Papier photo mat sans reflets — idéal pour cadres'}, tags:['مطفي','صور','إطارات'] },
+    { name:'Satin Photo Paper', ar:'ورق صور ساتان', desc:{ar:'وسط بين اللامع والمطفي — الأفضل للصور الشخصية',en:'Between glossy & matte — best for portrait photography',fr:'Entre brillant et mat — idéal portraits'}, tags:['ساتان','صور شخصية'] },
+    { name:'Fine Art Paper', ar:'ورق فني راقٍ', desc:{ar:'ورق قطني راقٍ لطباعة الأعمال الفنية بجودة متحفية',en:'Premium cotton paper for museum-quality art prints',fr:'Papier coton premium pour impressions artistiques muséales'}, tags:['قطن','فني','متحفي'] },
+  ],
+};
+
+const GSM_MARKS = [
+  { val:'80', lbl:{ar:'عادي',en:'Standard',fr:'Standard'}, use:{ar:'ورق مكاتب يومي',en:'Daily office paper',fr:'Papier bureau quotidien'} },
+  { val:'120–170', lbl:{ar:'مطويات',en:'Flyers',fr:'Flyers'}, use:{ar:'منشورات وبروشورات',en:'Brochures & leaflets',fr:'Brochures & prospectus'} },
+  { val:'200–300', lbl:{ar:'كروت',en:'Cards',fr:'Cartes'}, use:{ar:'كروت أعمال / بوستكارد',en:'Business cards / postcards',fr:'Cartes visite / postales'} },
+  { val:'300+', lbl:{ar:'مقوّى ثقيل',en:'Heavy board',fr:'Carton épais'}, use:{ar:'تغليف فاخر وغلافات',en:'Luxury packaging & covers',fr:'Emballage luxe & couvertures'} },
+];
+
+const PAPER_I18N = {
+  ar:{ title:'أنواع <span class="r">الورق</span> <span class="g">والمواد</span>', subtitle:'دليل شامل لجميع أنواع الورق والمواد المتوفرة لدينا', label:'📄 مواد الطباعة',
+       ptAll:'✦ الكل', ptSizes:'📐 مقاسات', ptStd:'🗒️ عادي', ptCard:'🗃️ مقوّى', ptSpec:'✨ خاصة', ptStick:'🏷️ ملصقات', ptBanner:'🪧 بانرات', ptPhoto:'🖼️ صور', ptGsm:'⚖️ GSM',
+       catSizes:'مقاسات الورق — ISO A Series', catStd:'ورق الطباعة العادي', catCard:'الورق المقوّى', catSpec:'أوراق خاصة للطباعة التجارية', catStick:'أوراق الملصقات واللاصق', catBanner:'مواد البانرات واللافتات', catPhoto:'ورق الصور', catGsm:'حسب الوزن — GSM',
+       gsmScale:'مقياس الوزن والاستخدام' },
+  en:{ title:'Paper <span class="r">Types</span> <span class="g">&amp; Materials</span>', subtitle:'Complete guide to all paper types & materials available', label:'📄 Print Materials',
+       ptAll:'✦ All', ptSizes:'📐 Sizes', ptStd:'🗒️ Standard', ptCard:'🗃️ Cardstock', ptSpec:'✨ Special', ptStick:'🏷️ Stickers', ptBanner:'🪧 Banners', ptPhoto:'🖼️ Photo', ptGsm:'⚖️ GSM',
+       catSizes:'Paper Sizes — ISO A Series', catStd:'Standard Printing Paper', catCard:'Cardstock & Board', catSpec:'Commercial Special Papers', catStick:'Sticker & Label Paper', catBanner:'Banner & Signage Materials', catPhoto:'Photo Paper', catGsm:'By Weight — GSM',
+       gsmScale:'Weight Scale & Uses' },
+  fr:{ title:'Types de <span class="r">Papier</span> <span class="g">&amp; Matériaux</span>', subtitle:'Guide complet de tous les types de papier & matériaux disponibles', label:'📄 Matériaux d\'impression',
+       ptAll:'✦ Tout', ptSizes:'📐 Formats', ptStd:'🗒️ Standard', ptCard:'🗃️ Carton', ptSpec:'✨ Spécial', ptStick:'🏷️ Autocollants', ptBanner:'🪧 Banderoles', ptPhoto:'🖼️ Photo', ptGsm:'⚖️ GSM',
+       catSizes:'Formats de papier — ISO A Series', catStd:'Papier d\'impression standard', catCard:'Carton & Bristol', catSpec:'Papiers spéciaux commerciaux', catStick:'Papier autocollant & étiquette', catBanner:'Matériaux banderoles & enseignes', catPhoto:'Papier photo', catGsm:'Par grammage — GSM',
+       gsmScale:'Échelle de grammage & usages' },
+};
+
+// ── Render paper grids ──
+function renderPaperSection(lang) {
+  const pt = PAPER_I18N[lang];
+  // Update texts
+  const titleEl = document.getElementById('paperTitle');
+  const subEl   = document.getElementById('paperSubtitle');
+  if (titleEl) titleEl.innerHTML = pt.title;
+  if (subEl)   subEl.textContent = pt.subtitle.replace('&amp;','&');
+
+  // Tab labels
+  const tabMap = {ptAll:'ptAll',ptSizes:'ptSizes',ptStd:'ptStd',ptCard:'ptCard',ptSpec:'ptSpec',ptStick:'ptStick',ptBanner:'ptBanner',ptPhoto:'ptPhoto',ptGsm:'ptGsm'};
+  Object.entries(tabMap).forEach(([key,id]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = pt[key];
+  });
+
+  // Category headers
+  const catMap = {pTitleSizes:'catSizes',pTitleStd:'catStd',pTitleCard:'catCard',pTitleSpec:'catSpec',pTitleStick:'catStick',pTitleBanner:'catBanner',pTitlePhoto:'catPhoto',pTitleGsm:'catGsm'};
+  Object.entries(catMap).forEach(([id,key]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = pt[key];
+  });
+
+  // Render item grids
+  const catKeys = ['sizes','standard','cardstock','special','sticker','banner','photo'];
+  catKeys.forEach(cat => {
+    const grid = document.getElementById('paperGrid_' + cat);
+    if (!grid) return;
+    const items = PAPER_DATA[cat] || [];
+    grid.innerHTML = items.map(item => {
+      const desc = item.desc[lang] || item.desc.en;
+      const tags = (item.tags || []).map(t => `<span class="paper-item-tag">${t}</span>`).join('');
+      return `
+        <div class="paper-item">
+          <div class="paper-item-name">${item.name}</div>
+          <div class="paper-item-ar">${item.ar}</div>
+          <div class="paper-item-desc">${desc}</div>
+          ${tags ? `<div class="paper-item-tags">${tags}</div>` : ''}
+        </div>`;
+    }).join('');
+  });
+
+  // Render GSM scale
+  const gsmTitle = document.getElementById('gsmScaleTitle');
+  if (gsmTitle) gsmTitle.textContent = pt.gsmScale;
+  const gsmMarks = document.getElementById('gsmMarks');
+  if (gsmMarks) {
+    gsmMarks.innerHTML = GSM_MARKS.map(m => `
+      <div class="gsm-mark">
+        <div class="gsm-mark-val">${m.val}</div>
+        <div class="gsm-mark-lbl">${m.lbl[lang] || m.lbl.en}</div>
+        <div class="gsm-mark-use">${m.use[lang] || m.use.en}</div>
+      </div>`).join('');
+  }
+}
+
+// ── Filter paper cats ──
+let currentPaperCat = 'all';
+function filterPaper(cat, btn) {
+  currentPaperCat = cat;
+  document.querySelectorAll('.paper-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.paper-cat').forEach(el => {
+    if (cat === 'all') { el.style.display = ''; return; }
+    el.style.display = el.dataset.pcat === cat ? '' : 'none';
+  });
+}
+
+// Keyboard: ESC closes lightbox / settings
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeLightbox(); closeSettings(); }
+});
+
+// ══════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  const theme = localStorage.getItem('a3m_theme') || 'blue-dark';
+  currentTheme = theme;
+  document.body.className = theme;
+  applyLang(currentLang);
+});
+</script>
+<script src="../js/a3m-settings.js"></script>
+</body>
+</html>

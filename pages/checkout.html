@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>إتمام الطلب — A3M Print</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="../styles/index.css"/>
+  <!-- EmailJS -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <style>
+/* ═══════════════════════════════════════════════════════════
+   CHECKOUT — A3M Print — Premium Redesign
+═══════════════════════════════════════════════════════════ */
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Cairo', sans-serif; background: var(--bg, #0b0f19); color: var(--txt, #f1f5f9); min-height: 100vh; }
+
+/* ── HEADER ── */
+.ck-header {
+  position: sticky; top: 0; z-index: 200;
+  background: rgba(11,15,25,.96);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(37,99,235,.2);
+  box-shadow: 0 4px 40px rgba(0,0,0,.5);
+}
+.ck-header-top {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 2rem; height: 70px; max-width: 1200px; margin: 0 auto;
+}
+.ck-logo {
+  font-family: 'Permanent Marker', cursive; font-size: 2.1rem;
+  color: var(--txt, #f1f5f9); text-decoration: none;
+}
+.ck-logo .r { color: #2563eb; }
+.ck-logo .g { color: #c9a84c; }
+
+.ck-header-center {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center;
+}
+.ck-header-tag {
+  font-size: 11px; font-weight: 800; letter-spacing: 2px;
+  text-transform: uppercase; color: rgba(148,163,184,.5);
+}
+
+.ck-header-actions { display: flex; align-items: center; gap: .75rem; }
+.ck-back-btn {
+  display: flex; align-items: center; gap: .4rem;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
+  border-radius: 10px; padding: 8px 16px; font-size: 13px; font-weight: 700;
+  color: rgba(148,163,184,.8); cursor: pointer; transition: .2s;
+  font-family: 'Cairo', sans-serif; text-decoration: none;
+}
+.ck-back-btn:hover { background: rgba(37,99,235,.12); border-color: rgba(37,99,235,.4); color: #f1f5f9; }
+
+/* Progress steps inside header */
+.ck-header-steps {
+  border-top: 1px solid rgba(255,255,255,.05);
+  background: rgba(0,0,0,.15); padding: .8rem 2rem;
+}
+.ck-steps {
+  display: flex; align-items: center; max-width: 560px; margin: 0 auto;
+}
+.ck-step { display: flex; flex-direction: column; align-items: center; gap: .25rem; flex: 1; }
+.ck-step-bubble {
+  width: 32px; height: 32px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800; border: 2px solid rgba(255,255,255,.1);
+  background: rgba(255,255,255,.05); color: rgba(148,163,184,.4); transition: .4s;
+}
+.ck-step.done .ck-step-bubble {
+  background: linear-gradient(135deg,#16a34a,#22c55e);
+  border-color: #22c55e; color: #fff; box-shadow: 0 0 16px rgba(34,197,94,.3);
+}
+.ck-step.active .ck-step-bubble {
+  background: linear-gradient(135deg,#1d4ed8,#3b82f6);
+  border-color: #3b82f6; color: #fff; box-shadow: 0 0 20px rgba(59,130,246,.45);
+}
+.ck-step-label { font-size: 10px; font-weight: 800; color: rgba(148,163,184,.35); white-space: nowrap; letter-spacing: .3px; }
+.ck-step.active .ck-step-label { color: #60a5fa; }
+.ck-step.done  .ck-step-label { color: #4ade80; }
+.ck-step-line  { flex: 1; height: 2px; background: rgba(255,255,255,.07); margin-bottom: 16px; transition: .4s; max-width: 70px; }
+.ck-step-line.done { background: linear-gradient(90deg,#22c55e,#4ade80); }
+
+/* ── HERO BAND ── */
+.ck-hero {
+  padding: 2rem 2rem 1.75rem;
+  background: linear-gradient(160deg, rgba(29,78,216,.14) 0%, transparent 65%);
+  border-bottom: 1px solid rgba(37,99,235,.08);
+  text-align: center; position: relative; overflow: hidden;
+}
+.ck-hero::before {
+  content: 'A3M'; position: absolute; top: -10px; right: -20px;
+  font-family: 'Permanent Marker', cursive; font-size: 140px;
+  color: rgba(37,99,235,.04); pointer-events: none; line-height: 1;
+}
+.ck-hero h1 {
+  font-family: 'Permanent Marker', cursive;
+  font-size: clamp(1.6rem,3vw,2.3rem); color: #f1f5f9;
+  letter-spacing: -.5px; position: relative;
+}
+.ck-hero p { font-size: 13px; color: rgba(148,163,184,.65); margin-top: .35rem; font-weight: 600; position: relative; }
+.ck-hero-badges {
+  display: flex; align-items: center; justify-content: center;
+  gap: .55rem; margin-top: 1rem; flex-wrap: wrap; position: relative;
+}
+.ck-hero-badge {
+  font-size: 11px; font-weight: 700; color: rgba(148,163,184,.65);
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07);
+  border-radius: 20px; padding: 4px 12px;
+  display: flex; align-items: center; gap: .3rem;
+}
+
+/* ── MAIN GRID ── */
+.ck-main {
+  max-width: 1000px; margin: 0 auto;
+  padding: 2rem 1.5rem 5rem;
+  display: grid; grid-template-columns: 1fr 370px; gap: 1.6rem; align-items: start;
+}
+@media(max-width: 820px) { .ck-main { grid-template-columns: 1fr; padding: 1.2rem 1rem 3rem; } }
+
+/* ── CARDS ── */
+.ck-card {
+  background: rgba(255,255,255,.035);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 18px; padding: 1.6rem 1.8rem; margin-bottom: 1.2rem;
+  position: relative; overflow: hidden; transition: border-color .25s;
+  animation: fadeUp .4s ease both;
+}
+.ck-card:nth-child(2) { animation-delay: .07s; }
+.ck-card:nth-child(3) { animation-delay: .14s; }
+.ck-card::after {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg,transparent,rgba(37,99,235,.45),transparent);
+  opacity: 0; transition: .3s;
+}
+.ck-card:focus-within { border-color: rgba(37,99,235,.3); }
+.ck-card:focus-within::after { opacity: 1; }
+
+.ck-card-head { display: flex; align-items: center; gap: .7rem; margin-bottom: 1.4rem; }
+.ck-card-icon {
+  width: 40px; height: 40px; border-radius: 11px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 1.15rem;
+  background: rgba(37,99,235,.14); border: 1px solid rgba(37,99,235,.2);
+}
+.ck-card-title { font-family: 'Permanent Marker', cursive; font-size: 1.05rem; color: #f1f5f9; }
+.ck-card-sub   { font-size: 11px; color: rgba(148,163,184,.55); font-weight: 600; margin-top: 2px; }
+
+/* ── FORM ── */
+.ck-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: .9rem; }
+@media(max-width: 520px) { .ck-row { grid-template-columns: 1fr; } }
+.ck-row.single { grid-template-columns: 1fr; }
+.ck-field { display: flex; flex-direction: column; gap: .35rem; }
+.ck-label { font-size: 11px; font-weight: 800; color: rgba(148,163,184,.7); letter-spacing: .4px; text-transform: uppercase; }
+.ck-input {
+  background: rgba(255,255,255,.05); border: 1.5px solid rgba(255,255,255,.09);
+  border-radius: 10px; padding: .72rem 1rem; font-size: 13.5px;
+  color: #f1f5f9; font-family: 'Cairo', sans-serif; outline: none; width: 100%;
+  transition: border-color .2s, background .2s, box-shadow .2s;
+}
+.ck-input:focus { border-color: rgba(59,130,246,.55); background: rgba(37,99,235,.06); box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
+.ck-input::placeholder { color: rgba(148,163,184,.28); }
+.ck-input.error { border-color: rgba(239,68,68,.5) !important; background: rgba(239,68,68,.05); }
+select.ck-input {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: left 12px center;
+}
+[dir="rtl"] select.ck-input { background-position: right 12px center; }
+select.ck-input option { background: #1e293b; color: #f1f5f9; }
+textarea.ck-input { resize: vertical; min-height: 82px; }
+
+/* ── PAYMENT ── */
+.ck-pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+@media(max-width: 520px) { .ck-pay-grid { grid-template-columns: 1fr; } }
+.ck-pay-opt {
+  border: 2px solid rgba(255,255,255,.09); border-radius: 13px; padding: 1rem 1.1rem;
+  cursor: pointer; transition: .2s; position: relative;
+  display: flex; gap: .75rem; align-items: flex-start;
+}
+.ck-pay-opt:hover { border-color: rgba(59,130,246,.35); background: rgba(37,99,235,.05); }
+.ck-pay-opt.selected { border-color: #2563eb; background: rgba(37,99,235,.1); box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
+.ck-pay-opt.disabled { opacity: .38; cursor: not-allowed; pointer-events: none; }
+.ck-pay-opt input[type=radio] { display: none; }
+.ck-pay-radio {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.2); flex-shrink: 0; margin-top: 2px;
+  transition: .2s; display: flex; align-items: center; justify-content: center;
+}
+.ck-pay-opt.selected .ck-pay-radio { border-color: #2563eb; background: #2563eb; }
+.ck-pay-opt.selected .ck-pay-radio::after { content:''; width: 6px; height: 6px; background: #fff; border-radius: 50%; }
+.ck-pay-available {
+  position: absolute; top: 8px; left: 10px;
+  font-size: 9px; font-weight: 800; letter-spacing: .5px;
+  background: #16a34a; color: #fff; padding: 2px 7px; border-radius: 5px;
+}
+[dir="rtl"] .ck-pay-available { left: auto; right: 10px; }
+.ck-pay-name { font-size: 13px; font-weight: 800; color: #f1f5f9; }
+.ck-pay-desc { font-size: 11px; color: rgba(148,163,184,.55); margin-top: 2px; font-weight: 600; }
+
+/* ── FEEDBACK ── */
+#ck-feedback {
+  display: none; border-radius: 11px; padding: .8rem 1rem;
+  font-size: 13px; font-weight: 700; margin-bottom: 1rem;
+  align-items: center; gap: .5rem;
+}
+#ck-feedback.show   { display: flex; }
+#ck-feedback.error  { background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3); color: #f87171; }
+#ck-feedback.success{ background: rgba(22,163,74,.1);  border: 1px solid rgba(22,163,74,.3);  color: #4ade80; }
+#ck-feedback.loading{ background: rgba(37,99,235,.1);  border: 1px solid rgba(37,99,235,.3);  color: #60a5fa; }
+
+/* ── SUBMIT BUTTON ── */
+.ck-submit {
+  width: 100%;
+  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 50%, #1d4ed8 100%);
+  background-size: 200% auto;
+  color: #fff; border: none; padding: 17px 24px;
+  border-radius: 14px; font-weight: 900; font-size: 16px;
+  font-family: 'Cairo', sans-serif; cursor: pointer; transition: .35s;
+  box-shadow: 0 6px 32px rgba(37,99,235,.45);
+  display: flex; align-items: center; justify-content: center; gap: .55rem;
+  letter-spacing: .3px; position: relative; overflow: hidden;
+}
+.ck-submit::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent);
+  transform: translateX(-100%); transition: .5s;
+}
+.ck-submit:hover { background-position: right center; transform: translateY(-2px); box-shadow: 0 12px 40px rgba(37,99,235,.55); }
+.ck-submit:hover::before { transform: translateX(100%); }
+.ck-submit:active { transform: translateY(0); }
+.ck-submit:disabled { opacity: .6; cursor: not-allowed; transform: none !important; box-shadow: none; }
+.ck-submit-pill {
+  background: rgba(255,255,255,.15); border-radius: 8px; padding: 3px 11px; font-size: 14px;
+}
+
+.ck-trust {
+  display: flex; gap: .5rem; flex-wrap: wrap; justify-content: center; margin-top: 1rem;
+}
+.ck-trust-item { font-size: 11px; color: rgba(148,163,184,.45); font-weight: 700; display: flex; align-items: center; gap: .3rem; }
+.ck-trust-sep  { color: rgba(148,163,184,.2); font-size: 14px; }
+
+/* ══════════════════════════════════════
+   RIGHT — ORDER SUMMARY
+══════════════════════════════════════ */
+.ck-summary { position: sticky; top: 142px; animation: fadeUp .4s .1s ease both; }
+@media(max-width: 820px) { .ck-summary { position: static; } }
+
+.ck-summary-card {
+  background: rgba(255,255,255,.035);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 18px; overflow: hidden;
+}
+.ck-summary-head {
+  padding: 1.15rem 1.5rem 1rem;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.ck-summary-title { font-weight: 900; font-size: 13px; letter-spacing: .5px; text-transform: uppercase; color: #f1f5f9; display: flex; align-items: center; gap: .4rem; }
+.ck-summary-count { background: rgba(37,99,235,.2); color: #60a5fa; font-size: 11px; font-weight: 800; border-radius: 20px; padding: 2px 10px; }
+
+.ck-items { padding: .9rem 1.5rem; max-height: 260px; overflow-y: auto; }
+.ck-items::-webkit-scrollbar { width: 3px; }
+.ck-items::-webkit-scrollbar-thumb { background: rgba(255,255,255,.08); border-radius: 2px; }
+
+.ck-item {
+  display: flex; align-items: center; gap: .75rem;
+  padding: .65rem 0; border-bottom: 1px solid rgba(255,255,255,.05);
+}
+.ck-item:last-child { border-bottom: none; }
+.ck-item-thumb {
+  width: 48px; height: 48px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; font-size: 1.3rem;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.07);
+  flex-shrink: 0; overflow: hidden;
+}
+.ck-item-name  { font-size: 13px; font-weight: 700; color: #f1f5f9; line-height: 1.3; }
+.ck-item-meta  { font-size: 11px; color: rgba(148,163,184,.45); font-weight: 600; margin-top: 1px; }
+.ck-item-price { font-size: 13px; font-weight: 800; color: #c9a84c; white-space: nowrap; margin-right: auto; }
+
+/* Discount */
+.ck-discount { padding: .9rem 1.5rem; border-top: 1px solid rgba(255,255,255,.06); }
+.ck-disc-row  { display: flex; gap: .5rem; }
+.ck-disc-input {
+  flex: 1; background: rgba(255,255,255,.05); border: 1.5px solid rgba(255,255,255,.1);
+  border-radius: 9px; padding: .58rem .9rem; font-size: 13px; color: #f1f5f9;
+  font-family: monospace; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+  outline: none; transition: .2s;
+}
+.ck-disc-input:focus { border-color: rgba(59,130,246,.5); }
+.ck-disc-btn {
+  background: rgba(37,99,235,.18); border: 1.5px solid rgba(37,99,235,.3);
+  border-radius: 9px; padding: .58rem 1.1rem; font-size: 13px; font-weight: 800;
+  color: #60a5fa; cursor: pointer; transition: .2s; font-family: 'Cairo', sans-serif; white-space: nowrap;
+}
+.ck-disc-btn:hover { background: rgba(37,99,235,.35); color: #fff; }
+.ck-disc-msg { margin-top: .4rem; font-size: 12px; min-height: 18px; font-weight: 700; }
+
+/* Nudge */
+.ck-nudge {
+  margin: 0 1.5rem .75rem;
+  padding: .7rem .9rem; border-radius: 10px;
+  background: rgba(201,168,76,.07); border: 1px solid rgba(201,168,76,.2);
+  font-size: 11.5px; color: #c9a84c; font-weight: 700;
+}
+.ck-nudge-bar { height: 3px; background: rgba(201,168,76,.15); border-radius: 2px; margin-top: .4rem; overflow: hidden; }
+.ck-nudge-fill { height: 100%; background: #c9a84c; border-radius: 2px; transition: width .6s ease; }
+
+/* Totals */
+.ck-totals {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid rgba(255,255,255,.06);
+  background: rgba(0,0,0,.12);
+}
+.ck-tot-row {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 12.5px; padding: .32rem 0; color: rgba(148,163,184,.65);
+}
+.ck-tot-row.green span:last-child { color: #4ade80; font-weight: 800; }
+.ck-tot-final {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: .9rem 0 .3rem; margin-top: .5rem; border-top: 1px solid rgba(255,255,255,.1);
+}
+.ck-tot-final-lbl { font-size: 14px; font-weight: 900; color: #f1f5f9; }
+.ck-tot-final-price { font-size: 1.55rem; font-weight: 900; color: #c9a84c; display: flex; align-items: baseline; gap: .25rem; }
+.ck-tot-currency { font-size: 13px; font-weight: 700; color: rgba(201,168,76,.7); }
+
+/* Delivery */
+.ck-delivery {
+  padding: .8rem 1.5rem; border-top: 1px solid rgba(255,255,255,.06);
+  display: flex; align-items: center; gap: .55rem;
+  font-size: 12px; color: #4ade80; font-weight: 700;
+  background: rgba(22,163,74,.04);
+}
+
+/* Empty cart */
+.ck-empty { text-align: center; padding: 2.5rem 1rem; }
+.ck-empty-icon { font-size: 2.8rem; margin-bottom: .5rem; }
+.ck-empty-txt  { font-size: 13px; font-weight: 700; color: rgba(148,163,184,.45); margin-bottom: .4rem; }
+.ck-empty-link { color: #2563eb; font-size: 12px; font-weight: 700; text-decoration: none; }
+
+/* ── GLOBE LANG ── */
+.lang-globe-wrap { position: relative; display: inline-block; }
+.lang-globe-btn {
+  display: flex; align-items: center; gap: .4rem;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1);
+  color: rgba(148,163,184,.8); padding: 7px 13px; border-radius: 20px;
+  font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: 'Cairo', sans-serif; transition: .2s;
+}
+.lang-globe-btn:hover { border-color: rgba(59,130,246,.4); color: #f1f5f9; }
+.lang-globe-dd {
+  position: absolute; top: calc(100% + 8px); left: 0;
+  background: #111827; border: 1px solid rgba(255,255,255,.12);
+  border-radius: 12px; padding: .4rem; min-width: 140px;
+  box-shadow: 0 20px 50px rgba(0,0,0,.7); display: none; z-index: 999;
+}
+[dir="rtl"] .lang-globe-dd { left: auto; right: 0; }
+.lang-globe-dd.open { display: block; }
+.lang-globe-opt {
+  display: flex; align-items: center; gap: .5rem; padding: .55rem .85rem;
+  border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;
+  color: rgba(148,163,184,.8); transition: .15s;
+}
+.lang-globe-opt:hover { background: rgba(255,255,255,.07); color: #f1f5f9; }
+.lang-globe-opt.active { color: #c9a84c; }
+
+/* ── LOADING OVERLAY ── */
+.ck-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  background: rgba(11,15,25,.88); backdrop-filter: blur(10px);
+  display: none; align-items: center; justify-content: center; flex-direction: column; gap: 1.2rem;
+}
+.ck-overlay.show { display: flex; }
+.ck-spinner {
+  width: 54px; height: 54px; border-radius: 50%;
+  border: 3px solid rgba(37,99,235,.2); border-top-color: #3b82f6;
+  animation: spin .75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.ck-overlay-txt { font-size: 15px; font-weight: 700; color: rgba(148,163,184,.8); }
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:none} }
+
+@media(max-width: 600px) {
+  .ck-header-top { padding: 0 1rem; height: 60px; }
+  .ck-header-steps { padding: .6rem 1rem; }
+  .ck-header-center { display: none; }
+  .ck-logo { font-size: 1.8rem; }
+  .ck-step-label { display: none; }
+  .ck-hero { padding: 1.3rem 1rem 1.2rem; }
+  .ck-hero::before { display: none; }
+}
+/* ── FILE UPLOAD ZONE ── */
+.ck-upload-zone {
+  border: 2px dashed rgba(255,255,255,.12); border-radius: 12px;
+  padding: 1.4rem 1rem; text-align: center; cursor: pointer;
+  transition: .2s; background: rgba(255,255,255,.03);
+}
+.ck-upload-zone:hover { border-color: rgba(37,99,235,.5); background: rgba(37,99,235,.05); }
+.ck-upload-zone.has-file { border-color: rgba(34,197,94,.4); background: rgba(34,197,94,.04); border-style: solid; }
+.ck-upload-icon { font-size: 1.8rem; margin-bottom: .3rem; }
+.ck-upload-txt  { font-size: 13px; font-weight: 700; color: rgba(148,163,184,.7); }
+.ck-upload-sub  { font-size: 11px; color: rgba(148,163,184,.4); margin-top: .2rem; font-weight: 600; }
+.ck-upload-preview { margin-top: .6rem; }
+.ck-upload-file-row {
+  display: flex; align-items: center; gap: .5rem;
+  background: rgba(34,197,94,.08); border: 1px solid rgba(34,197,94,.2);
+  border-radius: 8px; padding: .55rem .85rem;
+}
+.ck-upload-progress { height: 4px; background: rgba(255,255,255,.08); border-radius: 2px; margin-top: .4rem; overflow: hidden; }
+.ck-upload-bar { height: 100%; background: linear-gradient(90deg,#2563eb,#22c55e); border-radius: 2px; width: 0%; transition: width .3s; }
+  </style>
+</head>
+<body class="blue-dark">
+
+<!-- ══════════════ HEADER ══════════════ -->
+<header class="ck-header">
+  <div class="ck-header-top">
+    <a class="ck-logo" href="../index.html">A<span class="r">3</span><span class="g">M</span></a>
+
+    <div class="ck-header-center">
+      <span class="ck-header-tag" id="headerTag">إتمام الطلب</span>
+    </div>
+
+    <div class="ck-header-actions">
+      <div class="lang-globe-wrap" id="globeWrap">
+        <button class="lang-globe-btn" onclick="document.getElementById('globeDd').classList.toggle('open')">
+          🌐 <span id="globeLangLabel">العربية</span> ▾
+        </button>
+        <div class="lang-globe-dd" id="globeDd">
+          <div class="lang-globe-opt active" data-lang="ar" onclick="setCheckoutLang('ar')">🇩🇿 العربية</div>
+          <div class="lang-globe-opt" data-lang="en" onclick="setCheckoutLang('en')">🇬🇧 English</div>
+          <div class="lang-globe-opt" data-lang="fr" onclick="setCheckoutLang('fr')">🇫🇷 Français</div>
+        </div>
+      </div>
+      <a class="ck-back-btn" id="chBackBtn" href="../index.html">← العودة للمتجر</a>
+    </div>
+  </div>
+
+  <!-- Steps -->
+  <div class="ck-header-steps">
+    <div class="ck-steps">
+      <div class="ck-step done" id="stp1">
+        <div class="ck-step-bubble">✓</div>
+        <div class="ck-step-label" id="lbl_stp1">السلة</div>
+      </div>
+      <div class="ck-step-line done"></div>
+      <div class="ck-step active" id="stp2">
+        <div class="ck-step-bubble">2</div>
+        <div class="ck-step-label" id="lbl_stp2">بياناتك</div>
+      </div>
+      <div class="ck-step-line" id="line2"></div>
+      <div class="ck-step" id="stp3">
+        <div class="ck-step-bubble">3</div>
+        <div class="ck-step-label" id="lbl_stp3">الدفع</div>
+      </div>
+      <div class="ck-step-line" id="line3"></div>
+      <div class="ck-step" id="stp4">
+        <div class="ck-step-bubble">4</div>
+        <div class="ck-step-label" id="lbl_stp4">التأكيد</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════════ HERO ══════════════ -->
+<div class="ck-hero">
+  <h1 id="heroTitle">إتمام الطلب</h1>
+  <p  id="heroSub">خطوة واحدة تفصلك عن استلام طلبك 🎯</p>
+  <div class="ck-hero-badges">
+    <div class="ck-hero-badge">🔒 دفع آمن</div>
+    <div class="ck-hero-badge">🚚 توصيل لكل الولايات</div>
+    <div class="ck-hero-badge">✅ جودة مضمونة</div>
+    <div class="ck-hero-badge">📞 دعم 24/7</div>
+  </div>
+</div>
+
+<!-- ══════════════ MAIN ══════════════ -->
+<main class="ck-main">
+
+  <!-- LEFT: FORM -->
+  <div>
+
+    <!-- ─ Card 1: Customer Info ─ -->
+    <div class="ck-card">
+      <div class="ck-card-head">
+        <div class="ck-card-icon">👤</div>
+        <div>
+          <div class="ck-card-title" id="cardInfoTitle">بياناتك</div>
+          <div class="ck-card-sub"   id="cardInfoSub">سنستخدمها للتواصل وتأكيد طلبك</div>
+        </div>
+      </div>
+
+      <div class="ck-row">
+        <div class="ck-field">
+          <label class="ck-label" id="lbl_name">الاسم الكامل *</label>
+          <input class="ck-input" id="c_name" placeholder="أحمد بن علي" autocomplete="name"/>
+        </div>
+        <div class="ck-field">
+          <label class="ck-label" id="lbl_phone">رقم الهاتف *</label>
+          <input class="ck-input" id="c_phone" placeholder="0555 123 456" type="tel" autocomplete="tel"/>
+        </div>
+      </div>
+      <div class="ck-row">
+        <div class="ck-field">
+          <label class="ck-label" id="lbl_wilaya">الولاية *</label>
+          <select class="ck-input" id="c_wilaya">
+            <option value="" id="wilayaDefault">اختر الولاية...</option>
+            <option>الجزائر العاصمة</option><option>وهران</option><option>قسنطينة</option>
+            <option>عنابة</option><option>بجاية</option><option>تيزي وزو</option>
+            <option>بومرداس</option><option>تيبازة</option><option>البليدة</option>
+            <option>المدية</option><option>سطيف</option><option>باتنة</option>
+            <option>مستغانم</option><option>سيدي بلعباس</option><option>تلمسان</option>
+            <option>بسكرة</option><option>ورقلة</option><option>غرداية</option>
+            <option>أخرى</option>
+          </select>
+        </div>
+        <div class="ck-field">
+          <label class="ck-label" id="lbl_city">المدينة / الحي</label>
+          <input class="ck-input" id="c_city" placeholder="باب الزوار"/>
+        </div>
+      </div>
+      <div class="ck-row single">
+        <div class="ck-field">
+          <label class="ck-label" id="lbl_address">العنوان التفصيلي *</label>
+          <input class="ck-input" id="c_address" placeholder="رقم، شارع، رمز بريدي..."/>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ Card 2: Design Notes + File Upload ─ -->
+    <div class="ck-card">
+      <div class="ck-card-head">
+        <div class="ck-card-icon">🎨</div>
+        <div>
+          <div class="ck-card-title" id="cardDesignTitle">ملاحظات التصميم</div>
+          <div class="ck-card-sub"   id="cardDesignSub">اختياري — أي تفاصيل إضافية</div>
+        </div>
+      </div>
+      <div class="ck-field" style="margin-bottom:.9rem">
+        <textarea class="ck-input" id="c_notes" rows="3"
+          placeholder="مثلاً: اللون الأساسي أزرق، الخط عربي، مقاسات L و M..."></textarea>
+      </div>
+
+      <!-- File upload -->
+      <div class="ck-label" style="margin-bottom:.4rem" id="lbl_file">ملف التصميم (اختياري)</div>
+      <div class="ck-upload-zone" id="uploadZone" onclick="document.getElementById('designFile').click()">
+        <input type="file" id="designFile" accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.ai,.psd,.eps,.zip"
+          style="display:none" onchange="handleFileSelect(this)"/>
+        <div class="ck-upload-icon" id="uploadIcon">📎</div>
+        <div class="ck-upload-txt" id="uploadTxt">اضغط لرفع التصميم</div>
+        <div class="ck-upload-sub" id="uploadSub">PNG, JPG, PDF, AI, PSD — حد أقصى 10MB</div>
+      </div>
+      <div class="ck-upload-preview" id="uploadPreview" style="display:none">
+        <div class="ck-upload-file-row">
+          <span id="uploadFileName" style="font-size:13px;font-weight:700;color:#f1f5f9;flex:1"></span>
+          <span id="uploadFileSize" style="font-size:11px;color:rgba(148,163,184,.5)"></span>
+          <button onclick="clearFile()" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:16px;padding:0 4px">✕</button>
+        </div>
+        <div class="ck-upload-progress" id="uploadProgress" style="display:none">
+          <div class="ck-upload-bar" id="uploadBar"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ Card 3: Payment ─ -->
+    <div class="ck-card">
+      <div class="ck-card-head">
+        <div class="ck-card-icon">💳</div>
+        <div>
+          <div class="ck-card-title" id="cardPayTitle">طريقة الدفع</div>
+          <div class="ck-card-sub"   id="cardPaySub">اختر الطريقة المناسبة</div>
+        </div>
+      </div>
+
+      <div class="ck-pay-grid" style="grid-template-columns:1fr 1fr">
+
+        <!-- COD -->
+        <label class="ck-pay-opt selected" onclick="selectPay(this,'cod')">
+          <input type="radio" name="pay" value="cod" checked/>
+          <div class="ck-pay-available" id="payAvailable">✓ متاح</div>
+          <div class="ck-pay-radio"></div>
+          <div>
+            <div class="ck-pay-name" id="pm_cod">💵 عند الاستلام</div>
+            <div class="ck-pay-desc" id="pm_cod_sub">COD — كل الولايات</div>
+          </div>
+        </label>
+
+        <!-- CCP / Barid Mob -->
+        <label class="ck-pay-opt" onclick="selectPay(this,'ccp')">
+          <input type="radio" name="pay" value="ccp"/>
+          <div class="ck-pay-available" style="background:#c9a84c">✓ متاح</div>
+          <div class="ck-pay-radio"></div>
+          <div>
+            <div class="ck-pay-name" id="pm_ccp">🏧 بريد موب / CCP</div>
+            <div class="ck-pay-desc" id="pm_ccp_sub">تحويل فوري + إيصال</div>
+            <div style="margin-top:5px;display:flex;gap:4px;align-items:center">
+              <div style="width:32px;height:16px;background:linear-gradient(135deg,#f59e0b,#fbbf24);border-radius:3px;font-size:7px;font-weight:900;color:#111;display:flex;align-items:center;justify-content:center;letter-spacing:-.5px">CCP</div>
+              <div style="width:32px;height:16px;background:linear-gradient(135deg,#c9a84c,#f0d080);border-radius:3px;font-size:6px;font-weight:900;color:#111;display:flex;align-items:center;justify-content:center">BARID</div>
+            </div>
+          </div>
+        </label>
+      </div>
+
+      <!-- CCP Details — تظهر لما يختار CCP -->
+      <div id="ccpDetails" style="display:none;margin-top:1rem">
+        <div style="background:rgba(201,168,76,.07);border:1px solid rgba(201,168,76,.25);border-radius:12px;padding:1.1rem 1.2rem">
+          <div style="font-size:11px;font-weight:800;color:rgba(201,168,76,.7);letter-spacing:.5px;text-transform:uppercase;margin-bottom:.7rem">معلومات التحويل</div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem">
+            <span style="font-size:12px;color:rgba(148,163,184,.65);font-weight:700">رقم CCP</span>
+            <div style="display:flex;align-items:center;gap:.5rem">
+              <span id="ccpNumber" style="font-family:monospace;font-size:14px;font-weight:900;color:#c9a84c;letter-spacing:1px">00799999004257573870</span>
+              <button onclick="copyCCP()" style="background:rgba(201,168,76,.15);border:1px solid rgba(201,168,76,.3);border-radius:6px;padding:3px 8px;font-size:10px;font-weight:800;color:#c9a84c;cursor:pointer" id="ccpCopyBtn">نسخ</button>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem">
+            <span style="font-size:12px;color:rgba(148,163,184,.65);font-weight:700">المبلغ المطلوب</span>
+            <span id="ccpAmount" style="font-size:15px;font-weight:900;color:#4ade80">— دج</span>
+          </div>
+
+          <div style="border-top:1px solid rgba(201,168,76,.15);margin:.7rem 0;padding-top:.7rem;font-size:12px;color:rgba(148,163,184,.6);line-height:1.8;font-weight:600">
+            <div>① حوّل المبلغ عبر <strong style="color:#f1f5f9">بريد موب</strong> أو <strong style="color:#f1f5f9">CCP</strong></div>
+            <div>② اضغط "تأكيد الطلب" وسنتواصل معك</div>
+            <div>③ أرسل صورة الإيصال على <a href="https://wa.me/213550901872" target="_blank" style="color:#25d366;font-weight:800">WhatsApp ←</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Feedback -->
+    <div id="ck-feedback"></div>
+
+    <!-- Place Order / Pay with Dahabia -->
+    <button class="ck-submit" id="placeOrderBtn" onclick="handlePlaceOrder()">
+      ✦ تأكيد الطلب &nbsp;—&nbsp;
+      <span class="ck-submit-pill" id="pobTotal">—</span>
+    </button>
+
+    <div class="ck-trust">
+      <div class="ck-trust-item">🔒 مشفّر</div>
+      <div class="ck-trust-sep">·</div>
+      <div class="ck-trust-item">✅ مضمون</div>
+      <div class="ck-trust-sep">·</div>
+      <div class="ck-trust-item">🔄 استرداد</div>
+      <div class="ck-trust-sep">·</div>
+      <div class="ck-trust-item">📞 24/7</div>
+    </div>
+  </div>
+
+  <!-- RIGHT: SUMMARY -->
+  <div class="ck-summary">
+    <div class="ck-summary-card">
+
+      <div class="ck-summary-head">
+        <div class="ck-summary-title">🛒 <span id="cardSummaryTitle">ملخص الطلب</span></div>
+        <div class="ck-summary-count" id="cartCountBadge">0 منتج</div>
+      </div>
+
+      <div class="ck-items" id="checkoutItems">
+        <div class="ck-empty">
+          <div class="ck-empty-icon">🛒</div>
+          <div class="ck-empty-txt">السلة فارغة</div>
+          <a class="ck-empty-link" href="../index.html">← العودة للمتجر</a>
+        </div>
+      </div>
+
+      <!-- Discount -->
+      <div class="ck-discount">
+        <div class="ck-disc-row">
+          <input class="ck-disc-input" id="discountInput" placeholder="ENTER CODE" maxlength="20"/>
+          <button class="ck-disc-btn" id="discApplyBtn" onclick="applyCheckoutDiscount()">تطبيق</button>
+        </div>
+        <div class="ck-disc-msg" id="discountMsg"></div>
+      </div>
+
+      <!-- Nudge bar -->
+      <div class="ck-nudge" id="bulkNudge" style="display:none">
+        <div id="nudgeTxt">أضف المزيد للحصول على خصم الجملة 20%</div>
+        <div class="ck-nudge-bar"><div class="ck-nudge-fill" id="nudgeBar" style="width:0%"></div></div>
+      </div>
+
+      <!-- Totals -->
+      <div class="ck-totals">
+        <div class="ck-tot-row" id="rowSub">
+          <span id="lblSub">المجموع الجزئي</span><span id="valSub">—</span>
+        </div>
+        <div class="ck-tot-row green" id="rowBulk" style="display:none">
+          <span>🎉 خصم الجملة (20%)</span><span id="valBulk"></span>
+        </div>
+        <div class="ck-tot-row green" id="rowCode" style="display:none">
+          <span id="lblCode">🏷️ كود الخصم</span><span id="valCode"></span>
+        </div>
+        <div class="ck-tot-row">
+          <span id="lblShip">🚚 التوصيل</span>
+          <span style="color:#4ade80;font-weight:800" id="valShip">مجاني</span>
+        </div>
+        <div class="ck-tot-final">
+          <div class="ck-tot-final-lbl" id="lblTotal">الإجمالي</div>
+          <div class="ck-tot-final-price">
+            <span id="finalTotal">—</span>
+            <span class="ck-tot-currency">دج</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ck-delivery">
+        🚚 <span id="deliveryEstimate">التوصيل خلال 3–7 أيام عمل في جميع الولايات</span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Loading overlay -->
+<div class="ck-overlay" id="ckOverlay">
+  <div class="ck-spinner"></div>
+  <div class="ck-overlay-txt" id="overlayTxt">جاري معالجة طلبك...</div>
+</div>
+
+<!-- ═══════════════════════════════════════
+  SCRIPTS
+═══════════════════════════════════════ -->
+<script type="module" src="../scripts/checkout-main.js"></script>
+<script src="../scripts/settings/a3m-settings.js"></script>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  A3M CHECKOUT ENGINE — v2.0
+//  Flow: fill form → validate → build order → save → redirect
+// ════════════════════════════════════════════════════════════
+
+var checkoutDiscount  = 0;
+var selectedPayMethod = 'cod';
+var CHECKOUT_CODES    = { A3M10:10, A3M20:20, STUDENT:15, WELCOME:25, VIP50:50 };
+
+// ════════════════════════════════════════════════════════════
+//  EMAILJS CONFIG
+// ════════════════════════════════════════════════════════════
+var EJS = {
+  publicKey:  'DQxr4Pci72Fi1L9Cg',
+  serviceId:  'service_goio6l6',
+  templateId: 'template_7kqk1x4',
+};
+
+// ════════════════════════════════════════════════════════════
+//  CCP INFO
+// ════════════════════════════════════════════════════════════
+var CCP_NUMBER = '00799999004257573870';
+var WHATSAPP   = '213550901872';
+
+// ── File upload state ──
+var selectedFile     = null;
+var uploadedFileUrl  = '';
+var uploadedFileName = '';
+
+// ── Payment selection ──
+function selectPay(el, method) {
+  document.querySelectorAll('.ck-pay-opt').forEach(function(o){ o.classList.remove('selected'); });
+  el.classList.add('selected');
+  var inp = el.querySelector('input[type=radio]');
+  if (inp) inp.checked = true;
+  selectedPayMethod = method || (inp ? inp.value : 'cod');
+
+  // Show/hide CCP details
+  var ccpBox = document.getElementById('ccpDetails');
+  if (ccpBox) ccpBox.style.display = (selectedPayMethod === 'ccp') ? 'block' : 'none';
+
+  // Update CCP amount display
+  if (selectedPayMethod === 'ccp') {
+    var finalEl = document.getElementById('finalTotal');
+    var amt = document.getElementById('ccpAmount');
+    if (amt && finalEl) amt.textContent = finalEl.textContent + ' دج';
+  }
+
+  // Update submit button
+  var btn = document.getElementById('placeOrderBtn');
+  var pob = document.getElementById('pobTotal');
+  var pobTxt = pob ? pob.textContent : '—';
+  if (btn && !btn.disabled) {
+    if (selectedPayMethod === 'ccp') {
+      btn.style.background = 'linear-gradient(135deg,#92700a,#c9a84c)';
+      btn.style.boxShadow  = '0 6px 28px rgba(201,168,76,.4)';
+      btn.innerHTML = '🏧 تأكيد وإرسال الطلب &nbsp;—&nbsp; <span class="ck-submit-pill" id="pobTotal" style="background:rgba(0,0,0,.2)">' + pobTxt + '</span>';
+    } else {
+      btn.style.background = '';
+      btn.style.boxShadow  = '';
+      btn.innerHTML = '✦ تأكيد الطلب &nbsp;—&nbsp; <span class="ck-submit-pill" id="pobTotal">' + pobTxt + '</span>';
+    }
+  }
+}
+window.selectPay = selectPay;
+
+// ── Copy CCP ──
+function copyCCP() {
+  navigator.clipboard && navigator.clipboard.writeText(CCP_NUMBER);
+  var btn = document.getElementById('ccpCopyBtn');
+  if (btn) { btn.textContent = '✓ تم'; setTimeout(function(){ btn.textContent = 'نسخ'; }, 1800); }
+}
+window.copyCCP = copyCCP;
+
+// ── File select handler ──
+function handleFileSelect(input) {
+  var file = input.files[0];
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) {
+    alert('الملف أكبر من 10MB — اختر ملفاً أصغر');
+    input.value = ''; return;
+  }
+  selectedFile = file;
+  uploadedFileName = file.name;
+
+  // Show preview
+  var zone    = document.getElementById('uploadZone');
+  var preview = document.getElementById('uploadPreview');
+  var nameEl  = document.getElementById('uploadFileName');
+  var sizeEl  = document.getElementById('uploadFileSize');
+
+  if (zone)    zone.classList.add('has-file');
+  if (preview) preview.style.display = 'block';
+  if (nameEl)  nameEl.textContent = file.name;
+  if (sizeEl)  sizeEl.textContent = (file.size / 1024).toFixed(0) + ' KB';
+
+  document.getElementById('uploadIcon').textContent = '✅';
+  document.getElementById('uploadTxt').textContent  = 'تم اختيار الملف';
+}
+window.handleFileSelect = handleFileSelect;
+
+function clearFile() {
+  selectedFile = null; uploadedFileUrl = ''; uploadedFileName = '';
+  document.getElementById('designFile').value = '';
+  document.getElementById('uploadZone').classList.remove('has-file');
+  document.getElementById('uploadPreview').style.display = 'none';
+  document.getElementById('uploadIcon').textContent = '📎';
+  document.getElementById('uploadTxt').textContent  = 'اضغط لرفع التصميم';
+}
+window.clearFile = clearFile;
+
+// ── Upload file to Firebase Storage → return download URL ──
+function uploadDesignFile(file, orderId) {
+  return new Promise(function(resolve, reject) {
+    // Show progress bar
+    var prog = document.getElementById('uploadProgress');
+    var bar  = document.getElementById('uploadBar');
+    if (prog) prog.style.display = 'block';
+
+    // Use Firebase Storage via module (exposed from the module script below)
+    if (typeof window._fbUpload === 'function') {
+      window._fbUpload(file, orderId, function(pct) {
+        if (bar) bar.style.width = pct + '%';
+      })
+      .then(function(url) { if (bar) bar.style.width='100%'; resolve(url); })
+      .catch(reject);
+    } else {
+      // Fallback: no storage available — just resolve with filename
+      console.warn('Firebase Storage not available — file not uploaded');
+      if (bar) bar.style.width = '100%';
+      resolve('(ملف محلي: ' + file.name + ')');
+    }
+  });
+}
+
+// ── Discount ──
+function applyCheckoutDiscount() {
+  var inp = document.getElementById('discountInput');
+  var msg = document.getElementById('discountMsg');
+  if (!inp || !msg) return;
+  var code = inp.value.trim().toUpperCase();
+  if (window.A3M_SERVER_ORDERS && typeof window._checkDiscountServer === 'function') {
+    window._checkDiscountServer(code).then(function(r) {
+      if (r && r.valid) {
+        checkoutDiscount = r.pct;
+        msg.innerHTML = '<span style="color:#4ade80">✦ خصم ' + Number(r.pct) + '% مطبّق!</span>';
+        inp.style.borderColor = 'rgba(34,197,94,.4)';
+      } else {
+        checkoutDiscount = 0;
+        msg.innerHTML = '<span style="color:#f87171">✕ كود غير صالح</span>';
+        inp.style.borderColor = 'rgba(239,68,68,.4)';
+      }
+      window.checkoutDiscount = checkoutDiscount;
+      rerenderSummary();
+    }).catch(function() {
+      msg.innerHTML = '<span style="color:#f87171">⚠️ تعذّر التحقق، حاول لاحقاً</span>';
+    });
+    return;
+  }
+  if (CHECKOUT_CODES[code]) {
+    checkoutDiscount = CHECKOUT_CODES[code];
+    msg.innerHTML = '<span style="color:#4ade80">✦ خصم ' + checkoutDiscount + '% مطبّق!</span>';
+    inp.style.borderColor = 'rgba(34,197,94,.4)';
+  } else {
+    checkoutDiscount = 0;
+    msg.innerHTML = '<span style="color:#f87171">✕ كود غير صالح</span>';
+    inp.style.borderColor = 'rgba(239,68,68,.4)';
+  }
+  window.checkoutDiscount = checkoutDiscount;
+  rerenderSummary();
+}
+window.applyCheckoutDiscount = applyCheckoutDiscount;
+
+// ── Render summary ──
+function rerenderSummary() {
+  var cart = [];
+  try { cart = JSON.parse(localStorage.getItem('a3m_cart')) || []; } catch(e){}
+
+  var container = document.getElementById('checkoutItems');
+  var badge     = document.getElementById('cartCountBadge');
+  if (!container) return;
+
+  if (!cart.length) {
+    container.innerHTML =
+      '<div class="ck-empty">' +
+        '<div class="ck-empty-icon">🛒</div>' +
+        '<div class="ck-empty-txt">السلة فارغة</div>' +
+        '<a class="ck-empty-link" href="../index.html">← العودة للمتجر</a>' +
+      '</div>';
+    if (badge) badge.textContent = '0 منتج';
+    var pob = document.getElementById('pobTotal');
+    if (pob) pob.textContent = '—';
+    setVal('finalTotal','—'); setVal('valSub','—');
+    return;
+  }
+
+  var sub  = cart.reduce(function(s,i){ return s + (i.price||0)*(i.qty||1); }, 0);
+  var bulk = sub >= 5000 ? Math.round(sub*.20) : 0;
+  var aft  = sub - bulk;
+  var disc = checkoutDiscount > 0 ? Math.round(aft*(checkoutDiscount/100)) : 0;
+  var tot  = aft - disc;
+  var qty  = cart.reduce(function(s,i){ return s+(i.qty||1); }, 0);
+
+  // Badge
+  if (badge) badge.textContent = qty + ' منتج';
+
+  // Items
+  // Fix image path: checkout is in /pages/ so assets need ../
+  function fixImgPath(url) {
+    if (!url) return null;
+    if (url.startsWith('data:')) return url;  // base64 custom design
+    if (url.startsWith('http') || url.startsWith('../') || url.startsWith('/')) return url;
+    return '../' + url;
+  }
+
+  container.innerHTML = cart.map(function(it) {
+    var imgSrc = fixImgPath(it.imgUrl);
+    var isCustom = it.isCustom ? true : false;
+    var objFit  = isCustom ? 'contain' : 'cover';
+    var customBadge = isCustom ? '<div style="position:absolute;bottom:2px;right:2px;background:#7c3aed;color:#fff;font-size:7px;font-weight:800;padding:1px 4px;border-radius:3px">✦ مخصص</div>' : '';
+    var thumb = imgSrc
+      ? '<div class="ck-item-thumb" style="padding:0;overflow:hidden;position:relative">' +
+          '<img src="' + esc(imgSrc) + '" style="width:100%;height:100%;object-fit:' + objFit + ';border-radius:10px"' +
+          ' onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'" />' +
+          '<span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-size:1.4rem">' + esc(it.emoji||'🛍️') + '</span>' +
+          customBadge +
+        '</div>'
+      : '<div class="ck-item-thumb"><span style="font-size:1.4rem">' + esc(it.emoji||'🛍️') + '</span></div>';
+    return '<div class="ck-item">' +
+      thumb +
+      '<div style="flex:1;min-width:0">' +
+        '<div class="ck-item-name">' + esc(it.name) + '</div>' +
+        '<div class="ck-item-meta">× ' + (it.qty||1) + (it.designComplexity ? ' · ' + esc(it.designComplexity) : '') + '</div>' +
+      '</div>' +
+      '<div class="ck-item-price">' + ((it.price||0)*(it.qty||1)).toLocaleString() + ' دج</div>' +
+    '</div>';
+  }).join('');
+
+  // Totals
+  setVal('valSub',    sub.toLocaleString() + ' دج');
+  setVal('finalTotal', tot.toLocaleString());
+  setVal('pobTotal',   tot.toLocaleString() + ' دج');
+
+  // Bulk row
+  var rb = document.getElementById('rowBulk');
+  if (rb) { rb.style.display = bulk>0 ? 'flex':'none'; setVal('valBulk','− '+bulk.toLocaleString()+' دج'); }
+
+  // Code row
+  var rc = document.getElementById('rowCode');
+  if (rc) {
+    rc.style.display = disc>0 ? 'flex':'none';
+    setVal('lblCode','🏷️ كود ('+checkoutDiscount+'%)');
+    setVal('valCode','− '+disc.toLocaleString()+' دج');
+  }
+
+  // Nudge
+  var nudge = document.getElementById('bulkNudge');
+  if (nudge) {
+    nudge.style.display = (sub<5000 && sub>800) ? 'block' : 'none';
+    setVal('nudgeTxt','💡 أضف ' + (5000-sub).toLocaleString() + ' دج للحصول على خصم الجملة 20%');
+    var bar = document.getElementById('nudgeBar');
+    if (bar) bar.style.width = Math.min(100, Math.round(sub/5000*100)) + '%';
+  }
+  window.checkoutDiscount = checkoutDiscount;
+}
+window.rerenderSummary = rerenderSummary;
+
+function setVal(id,v){ var e=document.getElementById(id); if(e) e.textContent=v; }
+function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+// ════════════════════════════════════════════════════
+//  PLACE ORDER — Main checkout flow
+// ════════════════════════════════════════════════════
+function handlePlaceOrder() {
+  clearErrors();
+
+  // ── 1. Collect & Validate ──
+  var name   = get('c_name');
+  var phone  = get('c_phone');
+  var wilaya = get('c_wilaya');
+  var addr   = get('c_address');
+
+  var errs = [];
+  if (!name.trim())   errs.push({ id:'c_name',    msg:'الاسم مطلوب' });
+  if (!validPhone(phone)) errs.push({ id:'c_phone', msg:'أدخل رقم هاتف جزائري صحيح (مثال: 0555123456)' });
+  if (!wilaya)        errs.push({ id:'c_wilaya',   msg:'الرجاء اختيار الولاية' });
+  if (!addr.trim())   errs.push({ id:'c_address',  msg:'العنوان مطلوب' });
+
+  if (errs.length) {
+    errs.forEach(function(e){ markError(e.id); });
+    showFeedback('error','⚠️ ' + errs[0].msg);
+    document.getElementById(errs[0].id).focus();
+    return;
+  }
+
+  // ── 2. Cart check ──
+  var cart = [];
+  try { cart = JSON.parse(localStorage.getItem('a3m_cart')) || []; } catch(e){}
+  if (!cart.length) {
+    showFeedback('error','⚠️ السلة فارغة — أضف منتجات أولاً');
+    return;
+  }
+
+  // ── 3. Build order ──
+  var sub  = cart.reduce(function(s,i){ return s+(i.price||0)*(i.qty||1); }, 0);
+  var bulk = sub>=5000 ? Math.round(sub*.20):0;
+  var aft  = sub-bulk;
+  var disc = checkoutDiscount>0 ? Math.round(aft*(checkoutDiscount/100)):0;
+  var tot  = aft-disc;
+
+  var orderId = 'A3M-' + Date.now().toString(36).toUpperCase().slice(-4)
+              + '-' + Math.random().toString(36).substr(2,4).toUpperCase();
+
+  var order = {
+    id:        orderId,
+    status:    'pending',
+    createdAt: new Date().toISOString(),
+    customer: {
+      name:    name.trim(),
+      phone:   phone.trim(),
+      wilaya:  wilaya,
+      city:    get('c_city'),
+      address: addr.trim(),
+      notes:   get('c_notes'),
+    },
+    payment: { method: selectedPayMethod, status: 'pending' },
+    cart:    cart,
+    pricing: {
+      subtotal: sub, bulkDiscount: bulk,
+      codeDiscount: disc, discountPct: checkoutDiscount,
+      codeUsed: disc>0 ? (get('discountInput')||'') : '',
+      total: tot, shipping: 0,
+    }
+  };
+
+  // ── 4. Persist + finish (يُنفَّذ بعد أن يؤكد السيرفر الطلب في الوضع الآمن) ──
+  var continueOrder = function() {
+  try {
+    var history = JSON.parse(localStorage.getItem('a3m_orders')||'[]');
+    history.unshift(order);
+    localStorage.setItem('a3m_orders',     JSON.stringify(history));
+    localStorage.setItem('a3m_last_order', JSON.stringify(order));
+    console.log('✦ Order saved locally:', orderId);
+  } catch(e){ console.warn('Order save error:', e); }
+  // Firestore save (non-blocking — exposed from module script)
+  if (!order.serverConfirmed && typeof window._saveOrderToFirestore === 'function') {
+    window._saveOrderToFirestore(order).catch(function(e){ console.warn('Firestore save failed:', e); });
+  }
+
+  // ── 5. Branch by payment method ──
+  var doFinish = function(fileUrl) {
+    order.designFileUrl  = fileUrl || '';
+    order.designFileName = uploadedFileName || '';
+
+    // ── Build items list string for email ──
+    var itemsList = cart.map(function(it) {
+      return '• ' + it.name + ' × ' + (it.qty||1) + ' = ' + ((it.price||0)*(it.qty||1)).toLocaleString() + ' دج';
+    }).join('\n');
+
+    var payLabel = selectedPayMethod === 'ccp'
+      ? 'بريد موب / CCP — رقم: ' + CCP_NUMBER
+      : 'الدفع عند الاستلام (COD)';
+
+    // ── EmailJS params ──
+    var emailParams = {
+      order_id:       orderId,
+      customer_name:  order.customer.name,
+      customer_phone: order.customer.phone,
+      customer_wilaya:order.customer.wilaya + (order.customer.city ? ' — ' + order.customer.city : ''),
+      customer_address:order.customer.address,
+      customer_notes: order.customer.notes || 'لا توجد ملاحظات',
+      payment_method: payLabel,
+      items_list:     itemsList,
+      subtotal:       sub.toLocaleString() + ' دج',
+      bulk_discount:  bulk > 0 ? '− ' + bulk.toLocaleString() + ' دج (20% جملة)' : 'لا يوجد',
+      code_discount:  disc > 0 ? '− ' + disc.toLocaleString() + ' دج (' + order.pricing.codeUsed + ')' : 'لا يوجد',
+      total:          tot.toLocaleString() + ' دج',
+      design_file:    fileUrl ? fileUrl : 'لم يُرفع ملف',
+      order_date:     new Date().toLocaleString('ar-DZ'),
+      reply_to:       'no-reply@a3mprint.com',
+    };
+
+    // ── Send email ──
+    showFeedback('loading', '📧 جاري إرسال الطلب...');
+
+    emailjs.init(EJS.publicKey);
+    emailjs.send(EJS.serviceId, EJS.templateId, emailParams)
+      .then(function() {
+        console.log('✅ Email sent for order:', orderId);
+        finishOrder(orderId);
+      })
+      .catch(function(err) {
+        console.warn('EmailJS error:', err);
+        // نكمل حتى لو الإيميل فشل — الطلب محفوظ في localStorage
+        finishOrder(orderId);
+      });
+  };
+
+  // ── Upload file first if exists, then finish ──
+  if (selectedFile) {
+    showFeedback('loading', '⬆️ جاري رفع ملف التصميم...');
+    uploadDesignFile(selectedFile, orderId)
+      .then(function(url) {
+        uploadedFileUrl = url;
+        if (order.serverConfirmed && window._attachDesignServer) {
+          window._attachDesignServer(orderId, url, uploadedFileName).catch(function(e){ console.warn('attach design failed:', e); });
+        }
+        doFinish(url);
+      })
+      .catch(function()   { doFinish(''); });
+  } else {
+    doFinish('');
+  }
+  }; // end continueOrder
+
+  if (window.A3M_SERVER_ORDERS && typeof window._placeOrderServer === 'function') {
+    var pbtn = document.getElementById('placeOrderBtn');
+    if (pbtn) pbtn.disabled = true;
+    showFeedback('loading', '⏳ جاري إرسال الطلب...');
+    window._placeOrderServer({
+      customer:      order.customer,
+      paymentMethod: selectedPayMethod,
+      discountCode:  checkoutDiscount > 0 ? (get('discountInput') || '') : '',
+      cart: cart.map(function(i){
+        return { id:i.id, name:i.name, qty:i.qty, price:i.price,
+                 isCustom:!!i.isCustom, prodType:i.prodType, imgUrl:i.imgUrl };
+      })
+    }).then(function(res) {
+      // السعر ورقم الطلب من السيرفر فقط
+      orderId = res.orderId; order.id = res.orderId; order.pricing = res.pricing; order.serverConfirmed = true;
+      sub = res.pricing.subtotal; bulk = res.pricing.bulkDiscount; disc = res.pricing.codeDiscount; tot = res.pricing.total;
+      continueOrder();
+    }).catch(function(e) {
+      if (pbtn) pbtn.disabled = false;
+      showFeedback('error', '⚠️ ' + ((e && e.message) || 'تعذّر إرسال الطلب، حاول مجدداً'));
+    });
+    return;
+  }
+  continueOrder();
+}
+window.handlePlaceOrder = handlePlaceOrder;
+// Allow checkout-main.js to call this too
+window.placeOrder = handlePlaceOrder;
+
+function finishOrder(orderId) {
+  // Button success state
+  var btn = document.getElementById('placeOrderBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '✅ تم تأكيد الطلب!';
+    btn.style.background = 'linear-gradient(135deg,#16a34a,#22c55e)';
+    btn.style.boxShadow  = '0 8px 30px rgba(34,197,94,.4)';
+    btn.style.transform  = 'none';
+  }
+
+  // Advance steps visually
+  function advanceStep(id, lineId) {
+    var s = document.getElementById(id);
+    if (s) { s.classList.remove('active'); s.classList.add('done'); s.querySelector('.ck-step-bubble').textContent = '✓'; }
+    var l = document.getElementById(lineId);
+    if (l) l.classList.add('done');
+  }
+  setTimeout(function(){ advanceStep('stp3','line2'); }, 200);
+  setTimeout(function(){ advanceStep('stp4','line3'); }, 500);
+
+  showFeedback('success','✅ تم استلام طلبك! رقم: ' + orderId);
+
+  // Show loading overlay then redirect
+  setTimeout(function(){
+    var ov = document.getElementById('ckOverlay');
+    if (ov) ov.classList.add('show');
+  }, 700);
+
+  setTimeout(function(){
+    localStorage.removeItem('a3m_cart');
+    window.location.href = '../pages/success.html?ref=' + encodeURIComponent(orderId);
+  }, 1800);
+}
+
+// ── Helpers ──
+function get(id) { var e=document.getElementById(id); return e?(e.value||''):''; }
+function validPhone(p) { return /^(0|\+213)[5679]\d{8}$/.test((p||'').replace(/[\s\-]/g,'')); }
+function markError(id) { var e=document.getElementById(id); if(e) e.classList.add('error'); }
+function clearErrors() {
+  document.querySelectorAll('.ck-input').forEach(function(e){ e.classList.remove('error'); });
+  var fb = document.getElementById('ck-feedback');
+  if (fb) { fb.className=''; fb.textContent=''; }
+}
+function showFeedback(type, msg) {
+  var el = document.getElementById('ck-feedback');
+  if (!el) return;
+  el.className = 'show ' + type; el.textContent = msg;
+  el.scrollIntoView({ behavior:'smooth', block:'nearest' });
+}
+
+// ── Globe close on outside click ──
+document.addEventListener('click', function(e){
+  var w = document.getElementById('globeWrap');
+  if (w && !w.contains(e.target)) {
+    var d = document.getElementById('globeDd');
+    if (d) d.classList.remove('open');
+  }
+});
+
+// ── Discount input: Enter key + cleanup ──
+document.addEventListener('DOMContentLoaded', function(){
+  var di = document.getElementById('discountInput');
+  if (di) di.addEventListener('keydown', function(e){ if(e.key==='Enter') applyCheckoutDiscount(); });
+  document.querySelectorAll('.ck-input').forEach(function(inp){
+    inp.addEventListener('input', function(){ inp.classList.remove('error'); });
+  });
+  // Drag & drop on upload zone
+  var zone = document.getElementById('uploadZone');
+  if (zone) {
+    zone.addEventListener('dragover', function(e){ e.preventDefault(); zone.style.borderColor='rgba(37,99,235,.6)'; });
+    zone.addEventListener('dragleave', function(){ zone.style.borderColor=''; });
+    zone.addEventListener('drop', function(e){
+      e.preventDefault(); zone.style.borderColor='';
+      var f = e.dataTransfer.files[0];
+      if (f) { document.getElementById('designFile').files = e.dataTransfer.files; handleFileSelect(document.getElementById('designFile')); }
+    });
+  }
+});
+
+// ══════════════════════════════════════════════════════
+//  MULTILANG — single source of truth
+// ══════════════════════════════════════════════════════
+var CO_LANGS = {
+  ar:{
+    dir:'rtl', globeLabel:'العربية', back:'← العودة للمتجر',
+    headerTag:'إتمام الطلب', heroTitle:'إتمام الطلب',
+    heroSub:'خطوة واحدة تفصلك عن استلام طلبك 🎯',
+    stp1:'السلة', stp2:'بياناتك', stp3:'الدفع', stp4:'التأكيد',
+    cardInfoTitle:'بياناتك', cardInfoSub:'سنستخدمها للتواصل وتأكيد طلبك',
+    cardDesignTitle:'ملاحظات التصميم', cardDesignSub:'اختياري — أي تفاصيل إضافية',
+    cardPayTitle:'طريقة الدفع', cardPaySub:'اختر الطريقة المناسبة',
+    lbl_name:'الاسم الكامل *', lbl_phone:'رقم الهاتف *',
+    lbl_wilaya:'الولاية *', lbl_city:'المدينة / الحي', lbl_address:'العنوان التفصيلي *',
+    payAvailable:'✓ متاح',
+    pm_cod:'💵 الدفع عند الاستلام', pm_cod_sub:'COD — في كل الولايات',
+    pm_bank:'🏦 تحويل بنكي', pm_bank_sub:'قريباً — CCP / CIB',
+    cardSummaryTitle:'ملخص الطلب',
+    lblSub:'المجموع الجزئي', lblShip:'🚚 التوصيل', valShip:'مجاني', lblTotal:'الإجمالي',
+    discApply:'تطبيق', discPlaceholder:'أدخل الكود', wilayaDefault:'اختر الولاية...',
+    deliveryEstimate:'التوصيل خلال 3–7 أيام عمل في جميع الولايات',
+    placeOrder:'✦ تأكيد الطلب', overlayTxt:'جاري معالجة طلبك...',
+    notesPlaceholder:'مثلاً: اللون الأساسي أزرق، الخط عربي، مقاسات L و M...',
+  },
+  en:{
+    dir:'ltr', globeLabel:'English', back:'← Back to Store',
+    headerTag:'Checkout', heroTitle:'Checkout',
+    heroSub:"One step away from receiving your order 🎯",
+    stp1:'Cart', stp2:'Your Info', stp3:'Payment', stp4:'Confirm',
+    cardInfoTitle:'Your Information', cardInfoSub:"We'll contact you to confirm",
+    cardDesignTitle:'Design Notes', cardDesignSub:'Optional — any special details',
+    cardPayTitle:'Payment Method', cardPaySub:'Choose your preferred method',
+    lbl_name:'Full Name *', lbl_phone:'Phone *',
+    lbl_wilaya:'State / Wilaya *', lbl_city:'City / District', lbl_address:'Detailed Address *',
+    payAvailable:'✓ Available',
+    pm_cod:'💵 Cash on Delivery', pm_cod_sub:'COD — available everywhere',
+    pm_bank:'🏦 Bank Transfer', pm_bank_sub:'Coming soon — CCP / CIB',
+    cardSummaryTitle:'Order Summary',
+    lblSub:'Subtotal', lblShip:'🚚 Shipping', valShip:'Free', lblTotal:'Total',
+    discApply:'Apply', discPlaceholder:'ENTER CODE', wilayaDefault:'Select wilaya...',
+    deliveryEstimate:'Delivery in 3–7 business days to all wilayas',
+    placeOrder:'✦ Place Order', overlayTxt:'Processing your order...',
+    notesPlaceholder:'e.g. Main color blue, Arabic font, sizes L and M...',
+  },
+  fr:{
+    dir:'ltr', globeLabel:'Français', back:'← Retour au magasin',
+    headerTag:'Finaliser', heroTitle:'Finaliser la commande',
+    heroSub:"Plus qu'une étape avant de recevoir votre commande 🎯",
+    stp1:'Panier', stp2:'Vos infos', stp3:'Paiement', stp4:'Confirmation',
+    cardInfoTitle:'Vos Informations', cardInfoSub:'Pour vous contacter et confirmer',
+    cardDesignTitle:'Notes de design', cardDesignSub:'Optionnel — détails spéciaux',
+    cardPayTitle:'Mode de paiement', cardPaySub:'Choisissez votre méthode',
+    lbl_name:'Nom complet *', lbl_phone:'Téléphone *',
+    lbl_wilaya:'Wilaya *', lbl_city:'Ville / Quartier', lbl_address:'Adresse détaillée *',
+    payAvailable:'✓ Disponible',
+    pm_cod:'💵 Paiement à la livraison', pm_cod_sub:'COD — disponible partout',
+    pm_bank:'🏦 Virement bancaire', pm_bank_sub:'Bientôt — CCP / CIB',
+    cardSummaryTitle:'Récapitulatif',
+    lblSub:'Sous-total', lblShip:'🚚 Livraison', valShip:'Gratuit', lblTotal:'Total',
+    discApply:'Appliquer', discPlaceholder:'ENTRER CODE', wilayaDefault:'Choisir wilaya...',
+    deliveryEstimate:'Livraison en 3–7 jours ouvrables dans toutes les wilayas',
+    placeOrder:'✦ Confirmer la commande', overlayTxt:'Traitement en cours...',
+    notesPlaceholder:'Ex: Couleur bleue, police arabe, tailles L et M...',
+  }
+};
+
+function setCheckoutLang(lang) {
+  var t = CO_LANGS[lang]; if (!t) return;
+  document.documentElement.lang = lang;
+  document.documentElement.dir  = t.dir;
+  localStorage.setItem('a3m_lang', lang);
+
+  var s  = function(id,v){ var e=document.getElementById(id); if(e&&v!==undefined)e.textContent=v; };
+  var sp = function(id,v){ var e=document.getElementById(id); if(e&&v)e.placeholder=v; };
+
+  s('globeLangLabel',   t.globeLabel);
+  s('chBackBtn',        t.back);
+  s('headerTag',        t.headerTag);
+  s('heroTitle',        t.heroTitle);
+  s('heroSub',          t.heroSub);
+  s('lbl_stp1',         t.stp1); s('lbl_stp2',t.stp2); s('lbl_stp3',t.stp3); s('lbl_stp4',t.stp4);
+  s('cardInfoTitle',    t.cardInfoTitle);   s('cardInfoSub',  t.cardInfoSub);
+  s('cardDesignTitle',  t.cardDesignTitle); s('cardDesignSub',t.cardDesignSub);
+  s('cardPayTitle',     t.cardPayTitle);    s('cardPaySub',   t.cardPaySub);
+  s('lbl_name',t.lbl_name); s('lbl_phone',t.lbl_phone);
+  s('lbl_wilaya',t.lbl_wilaya); s('lbl_city',t.lbl_city); s('lbl_address',t.lbl_address);
+  s('payAvailable', t.payAvailable);
+  s('pm_cod',t.pm_cod); s('pm_cod_sub',t.pm_cod_sub);
+  s('pm_bank',t.pm_bank); s('pm_bank_sub',t.pm_bank_sub);
+  s('cardSummaryTitle', t.cardSummaryTitle);
+  s('lblSub',t.lblSub); s('lblShip',t.lblShip); s('valShip',t.valShip); s('lblTotal',t.lblTotal);
+  s('discApplyBtn',     t.discApply);
+  s('wilayaDefault',    t.wilayaDefault);
+  s('deliveryEstimate', t.deliveryEstimate);
+  s('overlayTxt',       t.overlayTxt);
+  sp('discountInput',   t.discPlaceholder);
+  sp('c_notes',         t.notesPlaceholder);
+
+  // Rebuild submit btn text safely
+  var btn = document.getElementById('placeOrderBtn');
+  if (btn && !btn.disabled) {
+    var pob = document.getElementById('pobTotal');
+    var pobTxt = pob ? pob.textContent : '—';
+    btn.innerHTML = t.placeOrder + ' &nbsp;—&nbsp; <span class="ck-submit-pill" id="pobTotal">' + pobTxt + '</span>';
+  }
+
+  // Globe sync
+  document.querySelectorAll('.lang-globe-opt').forEach(function(o){
+    o.classList.toggle('active', o.dataset.lang===lang);
+  });
+  document.getElementById('globeDd').classList.remove('open');
+
+  // Sync A3MSettings
+  if (window.A3MSettings) {
+    try {
+      var cfg = window.A3MSettings.get(); cfg.lang=lang;
+      localStorage.setItem('a3m_settings', JSON.stringify(cfg));
+    } catch(e){}
+  }
+}
+window.setCheckoutLang = setCheckoutLang;
+
+// ── Init ──
+document.addEventListener('DOMContentLoaded', function(){
+  var lang = localStorage.getItem('a3m_lang') || 'ar';
+  setCheckoutLang(lang);
+  rerenderSummary();
+  // Live sync from other tabs
+  window.addEventListener('storage', function(e){
+    if (e.key==='a3m_cart') rerenderSummary();
+  });
+});
+</script>
+<!-- Firebase Storage + Firestore — يرفع ملف التصميم ويحفظ الطلب -->
+<script type="module">
+import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getStorage, ref, uploadBytesResumable, getDownloadURL }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+import { getFirestore, doc, setDoc, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFunctions, httpsCallable }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
+import { firebaseConfig as cfg, FUNCTIONS_REGION, SERVER_ORDERS }
+  from "../scripts/services/firebase-config.js";
+
+
+
+var app     = getApps().length ? getApps()[0] : initializeApp(cfg);
+var storage = getStorage(app);
+var db      = getFirestore(app);
+
+// ── المسار الآمن: السيرفر يحسب السعر ويولّد رقم الطلب (functions/index.js) ──
+window.A3M_SERVER_ORDERS = SERVER_ORDERS;
+var fns = getFunctions(app, FUNCTIONS_REGION);
+function call(name, data) { return httpsCallable(fns, name)(data).then(function(r){ return r.data; }); }
+window._placeOrderServer   = function(payload) { return call('placeOrder', payload); };
+window._attachDesignServer = function(orderId, url, name) { return call('attachDesignFile', { orderId: orderId, url: url, name: name }); };
+window._checkDiscountServer = function(code) { return call('checkDiscount', { code: code }); };
+
+// ── Upload file to Firebase Storage ──
+window._fbUpload = function(file, orderId, onProgress) {
+  return new Promise(function(resolve, reject) {
+    var path    = 'order-designs/' + orderId + '/' + Date.now() + '_' + file.name;
+    var storRef = ref(storage, path);
+    var task    = uploadBytesResumable(storRef, file);
+    task.on('state_changed',
+      function(snap) {
+        var pct = Math.round(snap.bytesTransferred / snap.totalBytes * 100);
+        if (onProgress) onProgress(pct);
+      },
+      reject,
+      function() { getDownloadURL(task.snapshot.ref).then(resolve).catch(reject); }
+    );
+  });
+};
+
+// ── Save order to Firestore ──
+window._saveOrderToFirestore = function(order) {
+  return setDoc(doc(db, 'orders', order.id), {
+    ...order,
+    createdAt: serverTimestamp(),
+    statusHistory: [{ status: 'pending', at: new Date().toISOString() }],
+  });
+};
+</script>
+</body>
+</html>

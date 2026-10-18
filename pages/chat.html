@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>تتبع طلبك — A3M Print</title>
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Cairo',sans-serif;background:#0b0f19;color:#f1f5f9;min-height:100vh;display:flex;flex-direction:column}
+
+/* HEADER */
+.hdr{position:sticky;top:0;z-index:100;background:rgba(11,15,25,.96);backdrop-filter:blur(20px);border-bottom:1px solid rgba(37,99,235,.2);padding:0 1.2rem;height:60px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.hdr-logo{font-family:'Permanent Marker',cursive;font-size:1.5rem;text-decoration:none;color:#f1f5f9}
+.hdr-logo .r{color:#3b82f6}.hdr-logo .g{color:#c9a84c}
+.order-pill{display:flex;align-items:center;gap:.4rem;background:rgba(37,99,235,.12);border:1px solid rgba(37,99,235,.25);border-radius:20px;padding:4px 12px;font-size:11px;font-weight:800;color:#60a5fa;font-family:monospace;letter-spacing:.5px}
+
+/* STATUS STEPS */
+.status-bar{background:rgba(255,255,255,.03);border-bottom:1px solid rgba(255,255,255,.06);padding:.85rem 1.2rem;flex-shrink:0;display:none}
+.ss-wrap{display:flex;align-items:center;justify-content:center;gap:0;max-width:420px;margin:0 auto}
+.ss{display:flex;flex-direction:column;align-items:center;gap:.2rem;flex:1}
+.ss-bbl{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.1);color:rgba(148,163,184,.4);transition:.4s}
+.ss.done .ss-bbl{background:linear-gradient(135deg,#16a34a,#22c55e);border-color:#22c55e;color:#fff;box-shadow:0 0 14px rgba(34,197,94,.3)}
+.ss.active .ss-bbl{background:linear-gradient(135deg,#1d4ed8,#3b82f6);border-color:#3b82f6;color:#fff;box-shadow:0 0 18px rgba(59,130,246,.4)}
+.ss-lbl{font-size:9.5px;font-weight:700;color:rgba(148,163,184,.35);white-space:nowrap}
+.ss.done .ss-lbl{color:#4ade80}.ss.active .ss-lbl{color:#60a5fa}
+.ss-line{flex:1;height:2px;background:rgba(255,255,255,.06);margin-bottom:16px;transition:.4s;max-width:50px}
+.ss-line.done{background:#22c55e}
+
+/* ORDER MINI CARD */
+.order-mini{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:12px;margin:.85rem 1rem .25rem;padding:.9rem 1.1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;flex-shrink:0}
+.om-left{display:flex;flex-direction:column;gap:.15rem}
+.om-name{font-size:14px;font-weight:800;color:#f1f5f9}
+.om-id{font-size:11px;color:#60a5fa;font-family:monospace;font-weight:700}
+.om-total{font-size:1.1rem;font-weight:900;color:#c9a84c}
+.sbadge{font-size:10px;font-weight:800;padding:2px 8px;border-radius:20px;margin-top:2px;display:inline-block}
+.s-pending{background:rgba(245,158,11,.15);color:#f59e0b;border:1px solid rgba(245,158,11,.3)}
+.s-confirmed{background:rgba(37,99,235,.15);color:#60a5fa;border:1px solid rgba(37,99,235,.3)}
+.s-printing{background:rgba(139,92,246,.15);color:#a78bfa;border:1px solid rgba(139,92,246,.3)}
+.s-shipped{background:rgba(34,197,94,.15);color:#22c55e;border:1px solid rgba(34,197,94,.3)}
+.s-delivered{background:rgba(34,197,94,.25);color:#4ade80;border:1px solid rgba(34,197,94,.4)}
+.s-cancelled{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.3)}
+
+/* CCP REMINDER — يظهر فقط لو طريقة الدفع CCP */
+.ccp-reminder{margin:.5rem 1rem 0;background:rgba(201,168,76,.07);border:1px solid rgba(201,168,76,.25);border-radius:10px;padding:.75rem 1rem;font-size:12px;color:#c9a84c;font-weight:700;line-height:1.8;display:none;flex-shrink:0}
+
+/* CHAT */
+.chat-body{flex:1;display:flex;flex-direction:column;overflow:hidden;max-width:680px;width:100%;margin:0 auto}
+
+.chat-msgs{flex:1;overflow-y:auto;padding:1.2rem 1rem;display:flex;flex-direction:column;gap:.7rem}
+.chat-msgs::-webkit-scrollbar{width:3px}
+.chat-msgs::-webkit-scrollbar-thumb{background:rgba(255,255,255,.07);border-radius:2px}
+
+.msg{display:flex;flex-direction:column;max-width:82%}
+.msg.customer{align-self:flex-end}
+.msg.admin{align-self:flex-start}
+.msg.system{align-self:center;max-width:92%}
+
+.msg-bbl{padding:.7rem .95rem;border-radius:14px;font-size:13.5px;font-weight:600;line-height:1.65;word-break:break-word}
+.msg.customer .msg-bbl{background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;border-radius:14px 14px 4px 14px}
+.msg.admin    .msg-bbl{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#f1f5f9;border-radius:14px 14px 14px 4px}
+.msg.system   .msg-bbl{background:rgba(201,168,76,.08);border:1px solid rgba(201,168,76,.2);color:#c9a84c;border-radius:10px;text-align:center;font-size:12px}
+
+.msg-meta{font-size:10px;color:rgba(148,163,184,.4);margin-top:.2rem;padding:0 .2rem;font-weight:600}
+.msg.customer .msg-meta{text-align:left}
+[dir="rtl"] .msg.customer .msg-meta{text-align:right}
+
+/* INPUT */
+.chat-input-wrap{padding:.75rem 1rem;border-top:1px solid rgba(255,255,255,.07);background:rgba(0,0,0,.2);flex-shrink:0;display:flex;flex-direction:column;gap:.45rem}
+.chat-input-row{display:flex;gap:.5rem;align-items:flex-end}
+.chat-ta{flex:1;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.1);border-radius:12px;padding:.65rem 1rem;font-size:14px;color:#f1f5f9;font-family:'Cairo',sans-serif;outline:none;resize:none;min-height:44px;max-height:110px;transition:.2s;line-height:1.5}
+.chat-ta:focus{border-color:rgba(37,99,235,.5);background:rgba(37,99,235,.06)}
+.chat-ta::placeholder{color:rgba(148,163,184,.3)}
+.send-btn{width:44px;height:44px;border-radius:12px;flex-shrink:0;background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;border:none;cursor:pointer;font-size:1.1rem;transition:.2s;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(37,99,235,.4)}
+.send-btn:hover{transform:scale(1.05)}
+.send-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.attach-btn{width:44px;height:44px;border-radius:12px;flex-shrink:0;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.1);color:rgba(148,163,184,.5);cursor:pointer;font-size:1.15rem;transition:.2s;display:flex;align-items:center;justify-content:center}
+.attach-btn:hover{background:rgba(37,99,235,.12);border-color:rgba(37,99,235,.4);color:#60a5fa}
+/* file preview bar */
+.file-prev-bar{display:none;align-items:center;gap:.55rem;background:rgba(37,99,235,.08);border:1px solid rgba(37,99,235,.2);border-radius:9px;padding:.4rem .75rem}
+.file-prev-bar.show{display:flex}
+.fpb-thumb{width:32px;height:32px;border-radius:6px;object-fit:cover;border:1px solid rgba(37,99,235,.25);flex-shrink:0}
+.fpb-name{flex:1;font-size:12px;font-weight:700;color:rgba(148,163,184,.9);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fpb-cancel{background:none;border:none;color:#f87171;cursor:pointer;font-size:1rem;line-height:1}
+/* upload progress */
+.upload-prog{height:2px;background:rgba(37,99,235,.12);border-radius:2px;overflow:hidden;display:none}
+.upload-prog.show{display:block}
+.upload-fill{height:100%;background:linear-gradient(90deg,#1d4ed8,#3b82f6);border-radius:2px;transition:width .3s;width:0%}
+/* file/image messages */
+.msg-img-bubble{max-width:210px;max-height:190px;border-radius:10px;object-fit:cover;border:1px solid rgba(255,255,255,.08);display:block;margin-top:.2rem;cursor:pointer}
+.msg-file-bubble{display:flex;align-items:center;gap:.45rem;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:.45rem .7rem;margin-top:.15rem;text-decoration:none;color:#60a5fa;font-size:12.5px;font-weight:700}
+.msg-file-bubble:hover{background:rgba(37,99,235,.15)}
+
+/* LOADING / ERROR */
+.page-state{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.6rem;padding:2rem;text-align:center;color:rgba(148,163,184,.5)}
+.spinner{width:36px;height:36px;border-radius:50%;border:3px solid rgba(37,99,235,.15);border-top-color:#2563eb;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <a class="hdr-logo" href="../index.html">A<span class="r">3</span><span class="g">M</span></a>
+  <div class="order-pill">📦 <span id="hdrOrderId">—</span></div>
+</div>
+
+<!-- STATUS BAR -->
+<div class="status-bar" id="statusBar">
+  <div class="ss-wrap">
+    <div class="ss done" id="ss1"><div class="ss-bbl">✓</div><div class="ss-lbl">استلام</div></div>
+    <div class="ss-line" id="sl1"></div>
+    <div class="ss" id="ss2"><div class="ss-bbl">🎨</div><div class="ss-lbl">تصميم</div></div>
+    <div class="ss-line" id="sl2"></div>
+    <div class="ss" id="ss3"><div class="ss-bbl">🖨️</div><div class="ss-lbl">طباعة</div></div>
+    <div class="ss-line" id="sl3"></div>
+    <div class="ss" id="ss4"><div class="ss-bbl">🚚</div><div class="ss-lbl">توصيل</div></div>
+    <div class="ss-line" id="sl4"></div>
+    <div class="ss" id="ss5"><div class="ss-bbl">✅</div><div class="ss-lbl">تسليم</div></div>
+  </div>
+</div>
+
+<!-- MAIN BODY -->
+<div class="chat-body" id="chatBody">
+  <div class="page-state" id="loadingState">
+    <div class="spinner"></div>
+    <div style="font-size:13px;font-weight:700;margin-top:.4rem">جاري التحميل...</div>
+  </div>
+</div>
+
+<!-- FIREBASE -->
+<script type="module">
+import { initializeApp, getApps }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, doc, onSnapshot, collection, addDoc, query, orderBy, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getStorage, ref as sRef, uploadBytesResumable, getDownloadURL }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+
+import { firebaseConfig as cfg } from "../scripts/services/firebase-config.js";
+const app = getApps().length ? getApps()[0] : initializeApp(cfg);
+const db  = getFirestore(app);
+const storage = getStorage(app);
+
+const params  = new URLSearchParams(window.location.search);
+const orderId = params.get('ref') || params.get('order');
+window._orderId = orderId;
+
+if (!orderId) {
+  window._noOrder();
+} else {
+  document.getElementById('hdrOrderId').textContent = orderId;
+
+  // Listen to order doc (live status updates)
+  onSnapshot(doc(db,'orders',orderId), snap => {
+    if (!snap.exists()) { window._noOrder(); return; }
+    window._renderOrder({ id:snap.id, ...snap.data() });
+  }, err => {
+    if (err.code==='permission-denied') window._renderOrderFromLocal(orderId);
+    else window._noOrder();
+  });
+
+  // Listen to messages
+  const q = query(collection(db,'orders',orderId,'messages'), orderBy('createdAt','asc'));
+  onSnapshot(q, snap => {
+    window._renderMsgs(snap.docs.map(d=>({id:d.id,...d.data()})));
+  });
+
+  // Send text message
+  window._doSend = async text => {
+    await addDoc(collection(db,'orders',orderId,'messages'),{
+      text, role:'customer',
+      createdAt: serverTimestamp(),
+      read: false,
+    });
+  };
+
+  // Send file / image message
+  window._doSendFile = (file, onProg) => new Promise((resolve, reject) => {
+    try {
+      const path = `chats/${orderId}/${Date.now()}_${file.name}`;
+      const task = uploadBytesResumable(sRef(storage, path), file);
+      task.on('state_changed',
+        s => onProg && onProg(Math.round(s.bytesTransferred/s.totalBytes*100)),
+        reject,
+        async () => {
+          const url = await getDownloadURL(task.snapshot.ref);
+          await addDoc(collection(db,'orders',orderId,'messages'),{
+            text: file.name, fileUrl: url,
+            fileType: file.type.startsWith('image/') ? 'image' : 'file',
+            role:'customer', createdAt: serverTimestamp(), read: false,
+          });
+          resolve();
+        }
+      );
+    } catch(e){ reject(e); }
+  });
+}
+</script>
+
+<script>
+var orderRendered = false;
+
+// ── No order found ──
+window._noOrder = function() {
+  document.getElementById('chatBody').innerHTML =
+    '<div class="page-state">'
+    +'<div style="font-size:3rem;margin-bottom:.5rem">❓</div>'
+    +'<div style="font-size:15px;font-weight:800;color:#f1f5f9">لم يتم العثور على الطلب</div>'
+    +'<div style="font-size:13px;margin-top:.3rem">تحقق من الرابط أو تواصل معنا</div>'
+    +'<a href="../index.html" style="color:#2563eb;font-size:13px;font-weight:700;margin-top:.8rem;display:block">← العودة للمتجر</a>'
+    +'</div>';
+};
+
+// ── Fallback: render from localStorage if Firestore permission denied ──
+window._renderOrderFromLocal = function(orderId) {
+  var order = null;
+  try {
+    var last = JSON.parse(localStorage.getItem('a3m_last_order')||'null');
+    if (last && last.id===orderId) order = last;
+    if (!order) {
+      var hist = JSON.parse(localStorage.getItem('a3m_orders')||'[]');
+      order = hist.find(o=>o.id===orderId) || null;
+    }
+  } catch(e){}
+  if (order) window._renderOrder(order);
+  else window._noOrder();
+};
+
+// ── Render order mini card + steps ──
+window._renderOrder = function(order) {
+  // Remove loading state
+  var ls = document.getElementById('loadingState');
+  if (ls) ls.remove();
+
+  // Show status bar
+  var sb = document.getElementById('statusBar');
+  if (sb) sb.style.display = 'block';
+  updateSteps(order.status);
+
+  var body = document.getElementById('chatBody');
+
+  if (!orderRendered) {
+    orderRendered = true;
+    var c = order.customer || {};
+    var p = order.pricing  || {};
+    var pay = order.payment || {};
+    var sMap = {pending:'جديد',confirmed:'مؤكد',printing:'طباعة',shipped:'شُحن',delivered:'مُسلَّم',cancelled:'ملغي'};
+    var sLabel = sMap[order.status] || 'جديد';
+
+    // CCP reminder
+    var ccpHtml = pay.method==='ccp'
+      ? '<div class="ccp-reminder" id="ccpReminder" style="display:block">'
+          +'⚠️ لإتمام طلبك يرجى تحويل <strong>'+(p.total||0).toLocaleString()+' دج</strong>'
+          +' على CCP رقم: <strong style="font-family:monospace;letter-spacing:1px">00799999004257573870</strong>'
+          +' ثم أرسل صورة الإيصال على <a href="https://wa.me/213550901872" style="color:#c9a84c" target="_blank">WhatsApp ←</a>'
+        +'</div>' : '';
+
+    var mini = '<div class="order-mini">'
+      +'<div class="om-left">'
+        +'<div class="om-name">'+esc(c.name||'طلبك')+'</div>'
+        +'<div class="om-id">'+esc(order.id)+'</div>'
+      +'</div>'
+      +'<div style="text-align:left">'
+        +'<div class="om-total">'+(p.total||0).toLocaleString()+' دج</div>'
+        +'<span class="sbadge s-'+(order.status||'pending')+'">'+sLabel+'</span>'
+      +'</div>'
+    +'</div>';
+
+    var msgs  = '<div class="chat-msgs" id="chatMsgs"></div>';
+    var input = '<div class="chat-input-wrap">'
+      +'<input type="file" id="fileInp" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.ai,.psd,.eps,.zip" style="display:none" onchange="onFileChosen(this)">'
+      +'<div class="file-prev-bar" id="filePrevBar">'
+        +'<img class="fpb-thumb" id="fpbThumb" src="" style="display:none" alt="">'
+        +'<span id="fpbIcon" style="font-size:1.2rem;flex-shrink:0">📎</span>'
+        +'<span class="fpb-name" id="fpbName">—</span>'
+        +'<button class="fpb-cancel" onclick="cancelFile()">✕</button>'
+      +'</div>'
+      +'<div class="upload-prog" id="uploadProg"><div class="upload-fill" id="uploadFill"></div></div>'
+      +'<div class="chat-input-row">'
+        +'<button class="attach-btn" onclick="document.getElementById(\'fileInp\').click()" title="إرفاق صورة أو ملف">📎</button>'
+        +'<textarea class="chat-ta" id="chatInp" placeholder="اكتب رسالتك هنا..." rows="1"'
+          +' onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();sendMsg()}"'
+          +' oninput="autoResize(this)"></textarea>'
+        +'<button class="send-btn" id="sendBtn" onclick="sendMsg()">➤</button>'
+      +'</div>'
+    +'</div>';
+
+    body.innerHTML = mini + ccpHtml + msgs + input;
+    // Flush any pending messages that arrived before DOM was ready
+    if (_pendingMsgs !== null) {
+      var queued = _pendingMsgs;
+      _pendingMsgs = null;
+      setTimeout(function(){ window._renderMsgs(queued); }, 100);
+    }
+
+  } else {
+    // Update status badge live
+    var badge = document.querySelector('.sbadge');
+    var sMap2 = {pending:'جديد',confirmed:'مؤكد',printing:'طباعة',shipped:'شُحن',delivered:'مُسلَّم',cancelled:'ملغي'};
+    if (badge) {
+      badge.textContent = sMap2[order.status] || 'جديد';
+      badge.className   = 'sbadge s-'+(order.status||'pending');
+    }
+    updateSteps(order.status);
+  }
+};
+
+// ── Pending msgs queue (for race condition) ──
+var _pendingMsgs = null;
+
+// ── Render messages ──
+window._renderMsgs = function(msgs) {
+  var container = document.getElementById('chatMsgs');
+  // DOM not ready yet — queue and retry
+  if (!container) { _pendingMsgs = msgs; return; }
+  _pendingMsgs = null;
+
+  var sysMsg = { id:'__sys__', role:'system', text:'👋 مرحباً! هنا تقدر تتابع طلبك وتتكلم مع فريقنا مباشرة', createdAt:null };
+  var all = [sysMsg].concat(msgs);
+
+  var atBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 80;
+
+  container.innerHTML = all.map(function(m) {
+    var isAdmin = m.role==='admin', isCust = m.role==='customer';
+    var isSys   = m.role==='system';
+    var d = m.createdAt && m.createdAt.seconds ? new Date(m.createdAt.seconds*1000) : null;
+    var t = d ? d.toLocaleTimeString('ar-DZ',{hour:'2-digit',minute:'2-digit'}) : '';
+    var role = isAdmin?'admin':isCust?'customer':'system';
+    var who  = isAdmin ? 'فريق A3M' : isCust ? 'أنت' : '';
+    var bubble;
+    if (m.fileUrl && m.fileType==='image') {
+      bubble = '<img class="msg-img-bubble" src="'+esc(surl(m.fileUrl))+'" loading="lazy" data-full="'+esc(surl(m.fileUrl))+'" onclick="window.open(this.dataset.full,\'_blank\',\'noopener\')" alt="صورة">';
+    } else if (m.fileUrl) {
+      var ext=(m.text||'').split('.').pop().toUpperCase();
+      var ico={'PDF':'📄','AI':'🎨','PSD':'🖼️','SVG':'✏️','ZIP':'🗜️','RAR':'🗜️','EPS':'🎨'}[ext]||'📎';
+      bubble='<a class="msg-file-bubble" href="'+esc(surl(m.fileUrl))+'" target="_blank" rel="noopener" download>'
+        +'<span>'+ico+'</span>'
+        +'<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(m.text||'ملف')+'</span>'
+        +'<span style="opacity:.6;font-size:10px">⬇️</span></a>';
+    } else {
+      bubble = esc(m.text||'');
+    }
+    return '<div class="msg '+role+'">'
+      +'<div class="msg-bbl">'+bubble+'</div>'
+      +(t ? '<div class="msg-meta">'+who+(who&&t?' · ':'')+t+'</div>' : '')
+    +'</div>';
+  }).join('');
+
+  // Always scroll to bottom after render
+  setTimeout(function(){ container.scrollTop = container.scrollHeight; }, 50);
+};
+
+// ── File state ──
+var _pendingFile = null;
+
+// ── Send ──
+async function sendMsg() {
+  var inp = document.getElementById('chatInp');
+  var btn = document.getElementById('sendBtn');
+  if (!inp) return;
+  // File pending — send it
+  if (_pendingFile) { await _sendPendingFile(); return; }
+  var txt = inp.value.trim();
+  if (!txt) return;
+  if (!window._doSend) { alert('⚠️ جاري التحميل... حاول بعد ثانية'); return; }
+  inp.value = ''; autoResize(inp);
+  if (btn) btn.disabled = true;
+  try { await window._doSend(txt); }
+  catch(e){ inp.value = txt; autoResize(inp); }
+  finally { if (btn) btn.disabled = false; inp.focus(); }
+}
+window.sendMsg = sendMsg;
+
+// ── File chosen ──
+function onFileChosen(input) {
+  var file = input.files && input.files[0];
+  if (!file) return;
+  _pendingFile = file;
+  var bar  = document.getElementById('filePrevBar');
+  var name = document.getElementById('fpbName');
+  var thumb= document.getElementById('fpbThumb');
+  var icon = document.getElementById('fpbIcon');
+  name.textContent = file.name;
+  if (file.type.startsWith('image/')) {
+    var r = new FileReader();
+    r.onload = function(e){ thumb.src=e.target.result; thumb.style.display='block'; icon.style.display='none'; };
+    r.readAsDataURL(file);
+  } else {
+    thumb.style.display='none'; icon.style.display='block';
+    var ext=file.name.split('.').pop().toUpperCase();
+    icon.textContent={'PDF':'📄','AI':'🎨','PSD':'🖼️','SVG':'✏️','ZIP':'🗜️','RAR':'🗜️','EPS':'🎨'}[ext]||'📎';
+  }
+  bar.classList.add('show');
+  input.value='';
+}
+window.onFileChosen = onFileChosen;
+
+function cancelFile() {
+  _pendingFile = null;
+  var b = document.getElementById('filePrevBar');
+  if (b) b.classList.remove('show');
+}
+window.cancelFile = cancelFile;
+
+async function _sendPendingFile() {
+  if (!_pendingFile || !window._doSendFile) return;
+  var file = _pendingFile;
+  var btn  = document.getElementById('sendBtn');
+  var prog = document.getElementById('uploadProg');
+  var fill = document.getElementById('uploadFill');
+  cancelFile();
+  if (btn) btn.disabled=true;
+  if (prog) prog.classList.add('show');
+  try {
+    await window._doSendFile(file, function(pct){ if(fill) fill.style.width=pct+'%'; });
+  } catch(e) {
+    if (String(e.message||e).toLowerCase().includes('cors')) {
+      alert('❌ خطأ CORS\n\nلا يمكن رفع الملف عبر file://\n\nالحل: افتح الملف بـ Live Server في VS Code.');
+    } else {
+      alert('❌ فشل رفع الملف:\n'+(e.message||e));
+    }
+  } finally {
+    if (btn) btn.disabled=false;
+    if (prog) prog.classList.remove('show');
+    if (fill) fill.style.width='0%';
+  }
+}
+
+// ── Update step indicators ──
+function updateSteps(status) {
+  var map = {pending:1, confirmed:2, printing:3, shipped:4, delivered:5};
+  var cur = map[status] || 1;
+  for (var i=1; i<=5; i++) {
+    var ss = document.getElementById('ss'+i);
+    var sl = document.getElementById('sl'+i);
+    if (!ss) continue;
+    ss.classList.remove('done','active');
+    if (i < cur)  { ss.classList.add('done'); if(sl) sl.classList.add('done'); }
+    if (i === cur)  ss.classList.add('active');
+    if (i > cur && sl) sl.classList.remove('done');
+  }
+}
+
+// ── Auto-resize textarea ──
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 110) + 'px';
+}
+window.autoResize = autoResize;
+
+function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function surl(u){ u=String(u==null?'':u).trim(); return /^https:\/\//i.test(u) ? u : ''; }
+</script>
+</body>
+</html>
