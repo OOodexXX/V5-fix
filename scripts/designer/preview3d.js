@@ -230,6 +230,8 @@
 
   /* ── PRODUCT MODELS ── */
   function loadProductModel(type) {
+    // المشهد يتبنى بعد فتح النافذة بلحظة — لو ضغط الزبون على منتج قبلها، احفظ اختياره فقط
+    if (!scene) { currentProduct = type; return; }
     clearModel();
     customModelLoaded = false;
     setStatus("");
@@ -1018,6 +1020,7 @@
         printZone.position.set(0, 0.15, size.z * scale * 0.52);
         obj.add(printZone);
 
+        if (!scene) return;
         model = obj;
         scene.add(model);
         applyDesignTexture();
@@ -1076,7 +1079,12 @@
   window.toggleInertia3D       = toggleInertia;
   window.syncDesignTexture     = applyDesignTexture;
 
-  document.addEventListener("DOMContentLoaded", function () {
+  // ✅ الملف يتحمّل الآن عند فتح 3D (بعد ما الصفحة تكمل) — شغّل الإعداد مباشرة إذا فات DOMContentLoaded
+  function _onReady(fn) {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn);
+    else fn();
+  }
+  _onReady(function () {
     initDropZone();
     const fi = document.getElementById("preview3dFileInput");
     if (fi) fi.addEventListener("change", e => { if (e.target.files[0]) loadModelFile(e.target.files[0]); });

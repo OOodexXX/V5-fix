@@ -2145,14 +2145,52 @@
   // window.A3M_AI_PROXY = "https://europe-west1-a3mmedia-b4abb.cloudfunctions.net/aiChat";
 </script>
 <script src="./scripts/ai/ai.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- ══ 3D: three.js (~600KB) + loaders + viewer تتحمّل فقط عند أول فتح للمعاينة 3D، ماشي مع الصفحة ══ -->
+<script>
+(function () {
+  var SRC = [
+    "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+    "./scripts/ui/showcase.js",          // OBJ/STL loaders (يحتاج THREE)
+    "./scripts/designer/preview3d.js"     // يستبدل الدوال المؤقتة تحت بالحقيقية
+  ];
+  var FNS = ["open3DViewer", "close3DViewer", "resetView3D", "screenshot3D", "loadModelFile3D",
+             "loadProduct3D", "changeProductColor3D", "toggleAutoRotate3D", "toggleInertia3D"];
+  var loading = null;
+  function loadScript(src) {
+    return new Promise(function (res, rej) {
+      var s = document.createElement("script");
+      s.src = src; s.onload = res; s.onerror = function () { rej(new Error("failed: " + src)); };
+      document.body.appendChild(s);
+    });
+  }
+  function load3D() {
+    if (!loading) {
+      loading = SRC.reduce(function (p, src) { return p.then(function () { return loadScript(src); }); }, Promise.resolve());
+      loading.catch(function () { loading = null; });   // نسمح بإعادة المحاولة (نت ضعيف)
+    }
+    return loading;
+  }
+  FNS.forEach(function (name) {
+    var stub = function () {
+      var args = arguments;
+      return load3D().then(function () {
+        var real = window[name];
+        if (typeof real === "function" && real !== stub) return real.apply(window, args);
+      }).catch(function (e) {
+        console.warn("A3M 3D:", e.message);
+        if (typeof window.showToast === "function") window.showToast("⚠️ تعذّر تحميل المعاينة 3D، حاول مرة أخرى");
+      });
+    };
+    window[name] = stub;
+  });
+  window.A3MLoad3D = load3D;
+})();
+</script>
 <script src="./scripts/ui/product-selector.js"></script>
 <script src="./scripts/ui/theme-picker.js"></script>
 <script src="./scripts/ui/nav-settings.js"></script>
 <script src="./scripts/ui/a3m-search.js"></script>
-<script src="./scripts/ui/showcase.js"></script>
 <script src="./scripts/ui/designer-extras.js"></script>
-<script src="./scripts/designer/preview3d.js"></script>
 <script src="./scripts/designer/canvas.js"></script>
 <script src="./scripts/designer/tools.js"></script>
 <script src="./scripts/designer/image-editor.js"></script>
