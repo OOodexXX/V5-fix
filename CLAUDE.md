@@ -33,7 +33,9 @@ or `python -m http.server 8000`, then open `index.html`. There is no build step.
   ```
 - **Checkout email** uses EmailJS (`pages/checkout.html`, template body in `pages/emailjs-template.html`). The EmailJS public key is a public, browser-side value.
 - **AI assistant** (`scripts/ai/ai.js`) has three modes from localStorage / `window.A3M_AI_*`: `local` (default, no network), `proxy` (POSTs to a backend URL) and `direct` (calls the Anthropic API from the browser with the user's key). `direct` is only allowed on localhost (`IS_DEV_HOST`). Production must use `proxy`, so never put a real API key in the code.
-- **3D preview** uses three.js r128 from cdnjs and the `.obj` models in `assets/3d/`.
+- **Static text translation**: put the Arabic, English and French text on the element as `data-ar` / `data-en` / `data-fr` attributes (and `data-ph-*` for placeholders). `applyLang` in `a3m-settings.js` swaps them on every page. For content you build later in JS, call `A3MSettings.translate(root)`. The element's text gets replaced, so put these attributes on leaf elements only. Inside `.ps-title`, use `<bdi>` for the uncolored part, because `.ps-title span` is colored.
+- **3D preview** uses three.js r128 from cdnjs and the `.obj` models in `assets/3d/`. It is **lazy-loaded**: a stub script near the end of `index.html` defines `open3DViewer`, `loadProduct3D` and the other 3D functions as stubs. On the first call they load `three.min.js`, then `scripts/ui/showcase.js` (the OBJ/STL loaders, despite its name), then `scripts/designer/preview3d.js`, which overwrites the stubs. Don't add these back as `<script>` tags, and don't call `THREE` outside them.
+- **Ratings** show only when a product in `products.json` has `rating` (1–5) and `reviews`. **The community section** stays hidden until `renderCommunity` receives real designs. Its loader uses the old `window.firebase` API, which isn't loaded, so it can't show anything until it's rewritten for the modular SDK.
 - **The designer** is a modal inside `index.html` (`window.openDesigner`). There is no designer page.
 
 ## Paths
