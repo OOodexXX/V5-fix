@@ -70,7 +70,7 @@
       "#a3m-ctx-menu,#a3m-ws-ctx-menu{z-index:"+Z+"!important;font-family:'Cairo',sans-serif!important;}",
 
       // ── Zoom controls: ثابتة، لا تختفي عند الزوم ──
-      ".ds-zoom-controls{position:fixed!important;bottom:14px!important;left:50%!important;",
+      ".ds-zoom-controls{position:fixed!important;top:auto!important;bottom:14px!important;left:50%!important;",
       "  transform:translateX(-50%)!important;z-index:10500!important;",
       "  display:flex!important;align-items:center!important;gap:2px!important;",
       "  background:rgba(13,18,37,.92)!important;border:1px solid rgba(124,58,237,.25)!important;",
