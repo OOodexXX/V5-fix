@@ -18,7 +18,7 @@ export const LS = {
 
 // ── Defaults ──
 export const DEFAULT_LANG = 'ar';
-export const DEFAULT_THEME = 'light';
+export const DEFAULT_THEME = 'blue-dark';
 
 export const DZD_PER_USD     = 135;
 export const CART_KEY        = 'a3m_cart';
@@ -74,7 +74,7 @@ export const CURRENCY_SYMBOLS = {
 
 
 // ── Themes, Languages, XP Ranks/Rewards ──
-export const THEMES = ["light", "dark"];
+export const THEMES = ["blue-dark", "blue-light", "beige-dark", "beige-light", "purple-dark", "purple-light", "white-light", "white-dark"];
 export const SUPPORTED_LANGS = ["ar", "en", "fr"];
 export const XP_RANKS = [
   { name: "مبتدئ", min: 0 },

@@ -17,7 +17,6 @@
   <link rel="stylesheet" href="./styles/index.css"/>
   <link rel="stylesheet" href="./styles/pages/designer.css"/>
   <link rel="stylesheet" href="./styles/pages/index-inline.css"/>
-  <link rel="stylesheet" href="./styles/pages/wave-canvas.css"/>
   <link rel="stylesheet" href="./styles/pages/footer-redesign.css"/>
 
   <!-- ══════════════════════════════════════════════════════════
@@ -161,8 +160,15 @@
   ══════════════════════════════════════════════════════════ -->
   <script>
   (function () {
-    var theme = localStorage.getItem('a3m_theme') || 'blue-dark';
     var lang  = localStorage.getItem('a3m_lang')  || 'ar';
+    var theme = localStorage.getItem('a3m_theme') || 'blue-dark';
+    // ✅ FIX: "light" / "dark" / "light-light" ليست ثيمات موجودة في CSS → صحّحها (نفس منطق a3m-settings.js)
+    if (!/^(blue|beige|purple|white)-(dark|light)$/.test(theme)) {
+      var m = /light$/.test(theme) ? 'light' : 'dark';
+      var c = theme.replace(/-?(dark|light)$/, '');
+      theme = (/^(blue|beige|purple|white)$/.test(c) ? c : 'blue') + '-' + m;
+      try { localStorage.setItem('a3m_theme', theme); } catch (e) {}
+    }
     var dir   = lang === 'ar' ? 'rtl' : 'ltr';
 
     document.documentElement.className = theme;
@@ -2048,8 +2054,6 @@
 <script src="./scripts/ui/index-guard.js"></script>
 <script src="./scripts/ui/index-fixes.js"></script>
 
-<!-- Wave canvas — interactive drawing zone between hero and products -->
-<script src="./scripts/ui/wave-canvas.js"></script>
 
 <!-- ══════════════════════════════════════════════════════════
      RUNTIME HELPERS — run after DOM & scripts are loaded

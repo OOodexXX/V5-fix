@@ -227,8 +227,8 @@
 
     /* Theme colors */
     body.blue-dark{--bg:#0b0f19;--bg2:#111827;--card:#141d2e;--accent:#2563eb;}
-    body.red-dark{--bg:#160c0c;--bg2:#1c1010;--card:#221414;--accent:#e63946;}
-    body.dark{--bg:#0d0d0d;--bg2:#141414;--card:#1a1a1a;--accent:#8b5cf6;}
+    body.beige-dark{--bg:#15120d;--bg2:#1c1812;--card:#231e16;--accent:#c9a84c;}
+    body.purple-dark{--bg:#0d0d0d;--bg2:#141414;--card:#1a1a1a;--accent:#8b5cf6;}
     body.blue-light{--bg:#f0f4ff;--bg2:#e8eef8;--card:#fff;--accent:#2563eb;--txt:#1e293b;--txt2:#475569;--txt3:#64748b;--border:rgba(0,0,0,.1);--border2:rgba(0,0,0,.2);}
     body.light{--bg:#f8f9fa;--bg2:#fff;--card:#fff;--accent:#2563eb;--txt:#1e293b;--txt2:#475569;--txt3:#64748b;--border:rgba(0,0,0,.1);--border2:rgba(0,0,0,.2);}
 
@@ -276,8 +276,8 @@
       <div class="settings-group-label" id="stThemeLabel">المظهر</div>
       <div class="settings-row">
         <div class="setting-opt active" data-theme="blue-dark" onclick="pickTheme('blue-dark',this)" id="thBlue">🔵 أزرق داكن</div>
-        <div class="setting-opt" data-theme="red-dark" onclick="pickTheme('red-dark',this)" id="thRed">🔴 أحمر داكن</div>
-        <div class="setting-opt" data-theme="dark" onclick="pickTheme('dark',this)" id="thDark">🟣 بنفسجي</div>
+        <div class="setting-opt" data-theme="beige-dark" onclick="pickTheme('beige-dark',this)" id="thRed">🟤 بيج داكن</div>
+        <div class="setting-opt" data-theme="purple-dark" onclick="pickTheme('purple-dark',this)" id="thDark">🟣 بنفسجي</div>
         <div class="setting-opt" data-theme="blue-light" onclick="pickTheme('blue-light',this)" id="thLight">⚪ فاتح</div>
       </div>
     </div>
@@ -949,9 +949,10 @@ function closeSettingsOutside(e) {
   if (e.target === document.getElementById('settingsOverlay')) closeSettings();
 }
 function pickTheme(theme, el) {
+  if (window.A3MSettings) theme = A3MSettings.normalizeTheme(theme);
   currentTheme = theme;
   document.body.className = theme;
-  try { localStorage.setItem('a3m_theme', theme); } catch(e){}
+  if (window.A3MSettings) A3MSettings.setTheme(theme); else try { localStorage.setItem('a3m_theme', theme); } catch(e){}
   document.querySelectorAll('[data-theme]').forEach(o => o.classList.toggle('active', o.dataset.theme === theme));
 }
 function pickCurr(curr, el) {
@@ -1120,7 +1121,7 @@ document.addEventListener('keydown', e => {
 //  INIT
 // ══════════════════════════════════════════
 document.addEventListener('DOMContentLoaded', () => {
-  const theme = localStorage.getItem('a3m_theme') || 'blue-dark';
+  const theme = window.A3MSettings ? A3MSettings.get().theme : (localStorage.getItem('a3m_theme') || 'blue-dark');
   currentTheme = theme;
   document.body.className = theme;
   applyLang(currentLang);

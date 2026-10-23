@@ -24,6 +24,7 @@
     "fCity": "City / Wilaya", "fNotes": "Notes / Design Description", "submitBtn": "✦ Send Order Request",
     "successTitle": "Order Sent!", "successMsg": "Thank you! A3M team will contact you within 24 hours.",
     "sbOrder": "Order Form",
+    "sbDisc": "Discounts",
     "prods": [
       { "n": "Black Classic Tee",       "s": "100% Premium Cotton",    "desc": "Heavyweight 200gsm black tee. Perfect for any custom print. Pre-shrunk for lasting fit." },
       { "n": "White Classic Tee",       "s": "Clean Canvas",           "desc": "Pure white 190gsm tee, ideal for full-color DTG prints and vibrant designs." },
@@ -69,6 +70,7 @@
     "fCity": "Ville / Wilaya", "fNotes": "Notes / Description du Design", "submitBtn": "✦ Envoyer la Commande",
     "successTitle": "Commande Envoyée!", "successMsg": "Merci! L'équipe A3M vous contactera sous 24h.",
     "sbOrder": "Formulaire",
+    "sbDisc": "Réductions",
     "prods": [
       { "n": "T-Shirt Noir Classique",  "s": "Coton Premium 200g",   "desc": "T-shirt noir lourd parfait pour toute impression personnalisée." },
       { "n": "T-Shirt Blanc",           "s": "Toile Vierge",         "desc": "T-shirt blanc 190g idéal pour impressions couleur vives." },
@@ -114,6 +116,7 @@
     "fCity": "المدينة / الولاية", "fNotes": "ملاحظات / وصف التصميم", "submitBtn": "✦ إرسال طلب التصميم",
     "successTitle": "تم إرسال الطلب", "successMsg": "شكراً! A3M سيتواصل معك خلال 24 ساعة.",
     "sbOrder": "نموذج الطلب",
+    "sbDisc": "الخصومات",
     "prods": [
       { "n": "تيشرت أسود كلاسيك",     "s": "قطن 200 جرام",          "desc": "تيشرت أسود ثقيل مقاوم للانكماش. مثالي لأي طباعة مخصصة." },
       { "n": "تيشرت أبيض",            "s": "لياقة كاملة",            "desc": "تيشرت أبيض 190 جرام مثالي للطباعة الأولية والتصاميم الزاهية." },

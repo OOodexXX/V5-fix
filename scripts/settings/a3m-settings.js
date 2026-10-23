@@ -38,14 +38,14 @@
         // Back-compat: also read old individual keys
         return {
           lang:     parsed.lang     || localStorage.getItem("a3m_lang")  || DEFAULTS.lang,
-          theme:    parsed.theme    || localStorage.getItem("a3m_theme") || DEFAULTS.theme,
+          theme:    normalizeTheme(parsed.theme || localStorage.getItem("a3m_theme") || DEFAULTS.theme),
           currency: parsed.currency || DEFAULTS.currency,
         };
       }
     } catch (e) {}
     return {
       lang:     localStorage.getItem("a3m_lang")  || DEFAULTS.lang,
-      theme:    localStorage.getItem("a3m_theme") || DEFAULTS.theme,
+      theme:    normalizeTheme(localStorage.getItem("a3m_theme") || DEFAULTS.theme),
       currency: DEFAULTS.currency,
     };
   }
@@ -120,14 +120,33 @@
     "dark","light"
   ];
 
+  // الثيمات اللي عندها CSS فعلاً (styles/base/variables.css)
+  var VALID_THEMES = THEME_CLASSES.slice(0, 8);
+
+  // ✅ FIX: بعض الكود القديم يحفظ "light" أو "dark" وحدها، ومنها يبني theme-picker
+  //    اسماً غير موجود مثل "light-light" → الصفحة تفقد ألوانها. نصحّح أي اسم هنا.
+  function normalizeTheme(theme) {
+    theme = String(theme || "");
+    if (VALID_THEMES.indexOf(theme) !== -1) return theme;
+    var mode = /light$/.test(theme) ? "light" : "dark";
+    var color = theme.replace(/-?(dark|light)$/, "");
+    if (["blue", "beige", "purple", "white"].indexOf(color) === -1) color = "blue";
+    return color + "-" + mode;
+  }
+
   function applyTheme(theme) {
+    theme = normalizeTheme(theme);
     // ✅ FIX: احفظ الـ classes المهمة قبل المسح
     var keepClasses = ['designer-open', 'ps-open'];
     var kept = keepClasses.filter(function(c) { return document.body.classList.contains(c); });
 
-    // Remove ALL theme classes without touching other classes
+    // Remove ALL theme classes (and any broken name like "light-light") without touching other classes
     THEME_CLASSES.forEach(function(t) { document.body.classList.remove(t); });
+    Array.prototype.slice.call(document.body.classList).forEach(function(c) {
+      if (/-(dark|light)$/.test(c)) document.body.classList.remove(c);
+    });
     document.body.classList.add(theme);
+    document.documentElement.className = theme;
 
     // ✅ أعِد الـ classes المهمة
     kept.forEach(function(c) { document.body.classList.add(c); });
@@ -171,10 +190,12 @@
 
     setTheme: function (theme) {
       var s = loadSettings();
-      s.theme = theme;
+      s.theme = normalizeTheme(theme);
       saveSettings(s);
-      applyTheme(theme);
+      applyTheme(s.theme);
     },
+
+    normalizeTheme: normalizeTheme,
 
     setCurrency: function (currency) {
       var s = loadSettings();
@@ -203,6 +224,8 @@
   // ── Auto-apply on page load ──
   // Apply theme immediately (before paint)
   var _s = loadSettings();
+  // احفظ الاسم المصحّح باش theme-picker والصفحات الأخرى يقراو اسماً صحيحاً
+  saveSettings(_s);
   applyTheme(_s.theme);
 
   // Apply rest after DOM is ready

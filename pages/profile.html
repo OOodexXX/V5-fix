@@ -663,11 +663,9 @@
       <div class="settings-section-title" id="themeColorTitle">لون الثيم</div>
       <div class="theme-colors" id="themeColors">
         <div class="theme-color-dot active" style="background:linear-gradient(135deg,#2563eb,#7c3aed)" data-theme-color="blue" onclick="selectThemeColor('blue')" title="أزرق"></div>
-        <div class="theme-color-dot" style="background:linear-gradient(135deg,#e63946,#c9a84c)" data-theme-color="red" onclick="selectThemeColor('red')" title="أحمر"></div>
         <div class="theme-color-dot" style="background:linear-gradient(135deg,#7c3aed,#a855f7)" data-theme-color="purple" onclick="selectThemeColor('purple')" title="بنفسجي"></div>
-        <div class="theme-color-dot" style="background:linear-gradient(135deg,#c9a84c,#f59e0b)" data-theme-color="gold" onclick="selectThemeColor('gold')" title="ذهبي"></div>
-        <div class="theme-color-dot" style="background:linear-gradient(135deg,#22c55e,#16a34a)" data-theme-color="green" onclick="selectThemeColor('green')" title="أخضر"></div>
-        <div class="theme-color-dot" style="background:linear-gradient(135deg,#0ea5e9,#06b6d4)" data-theme-color="cyan" onclick="selectThemeColor('cyan')" title="سماوي"></div>
+        <div class="theme-color-dot" style="background:linear-gradient(135deg,#b5832a,#c9a84c)" data-theme-color="beige" onclick="selectThemeColor('beige')" title="بيج"></div>
+        <div class="theme-color-dot" style="background:linear-gradient(135deg,#f8fafc,#cbd5e1)" data-theme-color="white" onclick="selectThemeColor('white')" title="أبيض"></div>
       </div>
     </div>
 
@@ -846,7 +844,7 @@ window.addEventListener('load', function(){
   // Load settings
   var s = loadSettings();
   _lang = s.lang; _currency = s.currency;
-  var t = s.theme.split('-');
+  var t = (window.A3MSettings ? A3MSettings.normalizeTheme(s.theme) : s.theme).split('-');
   _themeColor = t[0] || 'blue';
   _themeMode  = t[1] || 'dark';
 
@@ -871,7 +869,9 @@ function loadSettings(){
   };
 }
 function persistSettings(){
-  var s = {lang:_lang, theme:_themeColor+'-'+_themeMode, currency:_currency};
+  var th = _themeColor+'-'+_themeMode;
+  if (window.A3MSettings) th = A3MSettings.normalizeTheme(th);
+  var s = {lang:_lang, theme:th, currency:_currency};
   localStorage.setItem('a3m_settings', JSON.stringify(s));
   localStorage.setItem('a3m_lang', _lang);
   localStorage.setItem('a3m_theme', s.theme);

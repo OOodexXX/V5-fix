@@ -35,10 +35,12 @@
   function buildRotLineHTML(lang, lineIdx) {
     const lines = ROTATING_LINES_DATA[lang] || ROTATING_LINES_DATA["en"];
     const line = lines[lineIdx % lines.length];
-    const mainChars = line.main.split("").map(c =>
+    // ✅ FIX: العربية لازم تبقى الحروف موصولة — span لكل حرف يقطّعها. نحرّك كلمة كلمة بدل حرف حرف.
+    const split = s => lang === "ar" ? s.split(/( )/).filter(Boolean) : s.split("");
+    const mainChars = split(line.main).map(c =>
       c === " " ? `<span class="tagline-char"> </span>` : `<span class="tagline-char accent-char">${c}</span>`
     ).join("");
-    const goldChars = line.gold.split("").map(c =>
+    const goldChars = split(line.gold).map(c =>
       c === " " ? `<span class="tagline-char"> </span>` : `<span class="tagline-char gold-char">${c}</span>`
     ).join("");
     return mainChars + `<span class="tagline-sep"> — </span>` + goldChars;

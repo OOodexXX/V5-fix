@@ -24,6 +24,7 @@
   display: flex; align-items: baseline; gap: .2rem;
   font-family: 'Permanent Marker', cursive;
   font-size: 1.45rem; color: #fff;
+  direction: ltr; /* ✅ FIX: في RTL الـ flex يقلب الحروف → كان يظهر "M3A" */
   text-decoration: none; cursor: pointer; letter-spacing: -1px;
 }
 .a3m-logo .logo-sub {

@@ -19,6 +19,7 @@ function applyTheme(theme) {
     "purple-dark","purple-light","white-light","white-dark",
     "dark","light"
   ];
+  theme = window.A3MSettings?.normalizeTheme?.(theme) ?? theme;
   ALL_THEMES.forEach(t => document.body.classList.remove(t));
   if (theme) document.body.classList.add(theme);
   localStorage.setItem("a3m_theme", theme);
