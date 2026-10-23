@@ -1,0 +1,40 @@
+rules_version = '2';
+// ============================================================
+// A3M Print – Storage Rules
+// - رفع ملفات الطلب/الشات مسموح للزبون (حجم ونوع محدودان، بدون SVG)
+// - get مسموح (لازم لـ getDownloadURL) لكن list مرفوض: يلزم معرفة المسار كاملاً
+// - الحذف والتعديل للأدمن فقط
+// ============================================================
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAdmin() { return request.auth != null && request.auth.token.admin == true; }
+    // صور عادية + PDF، أو ملفات التصميم (zip/ai/psd/eps) بشرط الامتداد (المتصفح قد يرسلها octet-stream)
+    function okType(file) {
+      return request.resource.contentType.matches('image/(png|jpeg|webp|gif)')
+          || request.resource.contentType == 'application/pdf'
+          || (request.resource.contentType.matches('application/(zip|x-zip-compressed|postscript|illustrator|vnd.adobe.illustrator|octet-stream)|image/vnd.adobe.photoshop')
+              && file.matches('.*\\.([zZ][iI][pP]|[aA][iI]|[pP][sS][dD]|[eE][pP][sS])'));
+    }
+
+    match /order-designs/{orderId}/{file} {
+      allow get:    if true;
+      allow create: if orderId.matches('^A3M-[A-Z0-9-]{6,40}$')
+                    && request.resource.size < 25 * 1024 * 1024
+                    && okType(file);
+      allow update, delete: if isAdmin();
+    }
+
+    match /chats/{orderId}/{file} {
+      allow get:    if true;
+      allow create: if orderId.matches('^A3M-[A-Z0-9-]{6,40}$')
+                    && request.resource.size < 10 * 1024 * 1024
+                    && okType(file);
+      allow update, delete: if isAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

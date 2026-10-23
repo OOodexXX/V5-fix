@@ -242,10 +242,10 @@
       case "phone":        buildPhone();  break;
       case "note":         buildNotebook(); break;
       // ── OBJ model cases ──
-      case "mug_obj":      loadObjModel("./assets/models/mug.obj",          PRODUCT_COLORS.mug_obj);      break;
-      case "starbucks_mug":loadObjModel("./assets/models/starbucks_mug.obj", PRODUCT_COLORS.starbucks_mug); break;
-      case "cap_obj":      loadObjModel("./assets/models/Cap.obj",           PRODUCT_COLORS.cap_obj);      break;
-      case "tshirt_obj":   loadObjModel("./assets/models/tshirt.obj",        PRODUCT_COLORS.tshirt);       break;
+      case "mug_obj":      loadObjModel("./assets/3d/mugs/mug.obj",          PRODUCT_COLORS.mug_obj);      break;
+      case "starbucks_mug":loadObjModel("./assets/3d/mugs/starbucks_mug.obj", PRODUCT_COLORS.starbucks_mug); break;
+      case "cap_obj":      loadObjModel("./assets/3d/caps/Cap.obj",           PRODUCT_COLORS.cap_obj);      break;
+      case "tshirt_obj":   loadObjModel("./assets/3d/tshirts/tshirt.obj",        PRODUCT_COLORS.tshirt);       break;
       default:             buildTshirt();
     }
     currentProduct = type;

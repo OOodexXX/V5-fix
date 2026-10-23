@@ -1,0 +1,379 @@
+// ============================================================
+// functions/index.js  —  A3M Print  —  Firebase Cloud Functions (v2)
+//
+//  placeOrder              ينشئ الطلب على السيرفر ويحسب السعر من الكتالوج
+//  checkDiscount           يتحقق من كود الخصم (للعرض فقط — الحساب النهائي في placeOrder)
+//  attachDesignFile        يربط ملف التصميم المرفوع بالطلب (خلال ساعتين من إنشائه)
+//  getOrderStatus          حالة الطلب
+//  aiChat                  وسيط البوت (مفتاح Anthropic على السيرفر)
+//  createChargilyPayment   رابط دفع (CIB/Edahabia) — المبلغ من قاعدة البيانات، ليس من المتصفح
+//  chargilyWebhook         استقبال نتيجة الدفع (توقيع على الـ raw body + مطابقة المبلغ)
+//
+//  النشر:  cd functions && npm install && firebase deploy --only functions
+//  الأسرار (فقط إذا فعّلت Chargily):
+//     firebase functions:secrets:set CHARGILY_API_KEY
+//     firebase functions:secrets:set CHARGILY_WEBHOOK_SECRET
+// ============================================================
+"use strict";
+
+const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
+const { setGlobalOptions } = require("firebase-functions/v2");
+const { initializeApp } = require("firebase-admin/app");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const crypto = require("crypto");
+const C = require("./catalog");
+
+setGlobalOptions({ region: "europe-west1", maxInstances: 10 });
+initializeApp();
+const db = getFirestore();
+
+// فعّل App Check لاحقاً بوضع المتغير ENFORCE_APPCHECK=true بعد إعداده في الواجهة
+const ENFORCE_APPCHECK = process.env.ENFORCE_APPCHECK === "true";
+const CALL_OPTS = { cors: true, enforceAppCheck: ENFORCE_APPCHECK };
+
+const CHARGILY_API = "https://pay.chargily.net/api/v2";
+const SITE_URL = process.env.SITE_URL || "https://a3mmedia-b4abb.web.app"; // ← غيّره لدومينك الحقيقي
+
+// ─────────────────────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────────────────────
+const bad = (msg) => { throw new HttpsError("invalid-argument", msg); };
+
+function str(v, min, max, label) {
+  const s = typeof v === "string" ? v.trim() : "";
+  if (s.length < min || s.length > max) bad(`${label}: القيمة غير صالحة`);
+  return s;
+}
+
+function normalizePhone(v) {
+  const raw = String(v || "").replace(/[\s\-().]/g, "");
+  const m = /^(?:\+213|00213|0)([5679]\d{8})$/.exec(raw);
+  if (!m) bad("رقم الهاتف غير صالح (مثال: 0550123456)");
+  return "0" + m[1];
+}
+
+const sha = (s) => crypto.createHash("sha256").update(String(s)).digest("hex").slice(0, 32);
+
+/** حد معدّل بسيط: max عملية لكل نافذة زمنية لمفتاح معيّن */
+async function rateLimit(key, max, windowMs) {
+  const ref = db.collection("rate_limits").doc(sha(key));
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const now = Date.now();
+    let { count = 0, resetAt = 0 } = snap.exists ? snap.data() : {};
+    if (now > resetAt) { count = 0; resetAt = now + windowMs; }
+    if (count >= max) throw new HttpsError("resource-exhausted", "محاولات كثيرة، حاول لاحقاً");
+    tx.set(ref, { count: count + 1, resetAt });
+  });
+}
+
+function clientIp(req) {
+  const xf = req.rawRequest?.headers?.["x-forwarded-for"];
+  return (typeof xf === "string" ? xf.split(",")[0] : req.rawRequest?.ip || "unknown").trim();
+}
+
+/** السعر الحقيقي لسطر في السلة — الاسم والصورة من العميل للعرض فقط */
+function priceLine(it) {
+  if (!it || typeof it !== "object") bad("عنصر سلة غير صالح");
+  const qty = Math.floor(Number(it.qty));
+  if (!(qty >= 1 && qty <= 200)) bad("الكمية غير صالحة");
+  const id = String(it.id || "");
+  const name = str(String(it.name || ""), 1, 120, "اسم المنتج");
+
+  // تصميم مخصص: السعر = أساسي حسب النوع + تعقيد محدود بالسقف (يُراجع يدوياً قبل الطباعة)
+  if (it.isCustom || id.startsWith("custom-design-")) {
+    const prodType = String(it.prodType || "default");
+    const base = C.BASE_PRICES[prodType] ?? C.BASE_PRICES.default;
+    const claimed = Math.round(Number(it.price));
+    if (!Number.isFinite(claimed)) bad("سعر التصميم غير صالح");
+    const unit = Math.min(Math.max(claimed, base), base + C.MAX_COMPLEXITY);
+    return { id, name, qty, unit, isCustom: true, prodType };
+  }
+
+  // ورق: paper-A4 ...
+  if (id.startsWith("paper-")) {
+    const unit = C.PAPERS[id.slice(6)];
+    if (!unit) bad("مقاس ورق غير معروف");
+    return { id, name, qty, unit };
+  }
+
+  // منتج كتالوج: "3" أو "3-XL"
+  const m = /^(\d+)(?:-(.+))?$/.exec(id);
+  const prod = m && C.PRODUCTS[m[1]];
+  if (!prod) bad("منتج غير موجود");
+  if (m[2] && prod.sizes.length && !prod.sizes.includes(m[2])) bad("مقاس غير متاح");
+  return { id, name, qty, unit: prod.price };
+}
+
+/** صورة العرض: مسار نسبي أو https أو data:image صغيرة فقط */
+function safeImg(v) {
+  if (typeof v !== "string" || !v) return "";
+  if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 250000) return v;
+  if (/^https:\/\/[^\s"'<>]{1,500}$/.test(v)) return v;
+  if (/^(?!\/\/)[\w./-]{1,300}$/.test(v)) return v;
+  return "";
+}
+
+// ─────────────────────────────────────────────────────────────
+// 1. checkDiscount — للعرض في الواجهة فقط
+// ─────────────────────────────────────────────────────────────
+exports.checkDiscount = onCall(CALL_OPTS, async (req) => {
+  await rateLimit("disc:" + clientIp(req), 30, 10 * 60 * 1000);
+  const code = String(req.data?.code || "").trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{2,20}$/.test(code)) return { valid: false };
+  const snap = await db.collection("discountCodes").doc(code).get();
+  const d = snap.exists ? snap.data() : null;
+  if (!d || !discountUsable(d)) return { valid: false };
+  return { valid: true, pct: d.pct };
+});
+
+function discountUsable(d) {
+  if (!d.active) return false;
+  if (!(d.pct > 0 && d.pct <= 90)) return false;
+  if (d.expiresAt && d.expiresAt.toMillis() < Date.now()) return false;
+  if (d.maxUses && (d.uses || 0) >= d.maxUses) return false;
+  return true;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 2. placeOrder
+// ─────────────────────────────────────────────────────────────
+exports.placeOrder = onCall(CALL_OPTS, async (req) => {
+  const data = req.data || {};
+  const c = data.customer || {};
+
+  const customer = {
+    name:    str(c.name, 2, 80, "الاسم"),
+    phone:   normalizePhone(c.phone),
+    wilaya:  str(c.wilaya, 1, 40, "الولاية"),
+    city:    typeof c.city === "string" ? c.city.trim().slice(0, 60) : "",
+    address: str(c.address, 5, 300, "العنوان"),
+    notes:   typeof c.notes === "string" ? c.notes.trim().slice(0, 500) : "",
+  };
+
+  const method = ["cod", "ccp", "chargily"].includes(data.paymentMethod) ? data.paymentMethod : "cod";
+
+  if (!Array.isArray(data.cart) || data.cart.length < 1 || data.cart.length > 30) bad("السلة غير صالحة");
+  let imgBudget = 700000;
+  const lines = data.cart.map((it) => {
+    const l = priceLine(it);
+    const img = safeImg(it.imgUrl);
+    if (img && img.length <= imgBudget) { l.imgUrl = img; imgBudget -= img.length; }
+    return l;
+  });
+
+  // حدود المعدّل: لكل IP ولكل رقم هاتف
+  await rateLimit("order-ip:" + clientIp(req), 10, 60 * 60 * 1000);
+  await rateLimit("order-phone:" + customer.phone, 5, 60 * 60 * 1000);
+
+  const subtotal = lines.reduce((s, l) => s + l.unit * l.qty, 0);
+  const bulkDiscount = subtotal >= C.BULK_THRESHOLD ? Math.round(subtotal * C.BULK_RATE) : 0;
+  const afterBulk = subtotal - bulkDiscount;
+
+  const code = String(data.discountCode || "").trim().toUpperCase();
+  const orderId = "A3M-" + crypto.randomBytes(9).toString("hex").toUpperCase(); // 72 بت عشوائية
+  const orderRef = db.collection("orders").doc(orderId);
+
+  const result = await db.runTransaction(async (tx) => {
+    let pct = 0, codeUsed = "";
+    if (code) {
+      const cref = db.collection("discountCodes").doc(code);
+      const csnap = await tx.get(cref);
+      const d = csnap.exists ? csnap.data() : null;
+      if (d && discountUsable(d)) {
+        pct = d.pct; codeUsed = code;
+        tx.update(cref, { uses: FieldValue.increment(1) });
+      } else {
+        throw new HttpsError("failed-precondition", "كود الخصم غير صالح أو منتهي");
+      }
+    }
+    const codeDiscount = Math.round(afterBulk * pct / 100);
+    const total = afterBulk - codeDiscount;
+    const pricing = { subtotal, bulkDiscount, codeDiscount, discountPct: pct, codeUsed, total, shipping: 0 };
+
+    tx.set(orderRef, {
+      id: orderId,
+      status: method === "chargily" ? "pending_payment" : "pending",
+      createdAt: FieldValue.serverTimestamp(),
+      customer,
+      payment: { method, status: "pending" },
+      cart: lines.map((l) => ({
+        id: l.id, name: l.name, qty: l.qty, price: l.unit,
+        ...(l.isCustom ? { isCustom: true, prodType: l.prodType } : {}),
+        ...(l.imgUrl ? { imgUrl: l.imgUrl } : {}),
+      })),
+      pricing,
+      statusHistory: [{ status: "pending", at: new Date().toISOString() }],
+      userId: req.auth?.uid || null,
+      designFileUrl: "",
+      source: "server",
+    });
+    return pricing;
+  });
+
+  return { orderId, pricing: result, status: method === "chargily" ? "pending_payment" : "pending" };
+});
+
+// ─────────────────────────────────────────────────────────────
+// 3. attachDesignFile
+// ─────────────────────────────────────────────────────────────
+exports.attachDesignFile = onCall(CALL_OPTS, async (req) => {
+  const orderId = String(req.data?.orderId || "");
+  const url = String(req.data?.url || "");
+  const name = String(req.data?.name || "").slice(0, 120);
+  if (!/^A3M-[A-Z0-9-]{6,40}$/.test(orderId)) bad("رقم طلب غير صالح");
+  const prefix = new RegExp(`^https://firebasestorage\\.googleapis\\.com/v0/b/[^/]+/o/order-designs%2F${orderId}%2F`);
+  if (!prefix.test(url) || url.length > 1500) bad("رابط الملف غير صالح");
+
+  const ref = db.collection("orders").doc(orderId);
+  await db.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) throw new HttpsError("not-found", "الطلب غير موجود");
+    const o = s.data();
+    const age = Date.now() - (o.createdAt?.toMillis?.() || 0);
+    if (age > 2 * 60 * 60 * 1000) throw new HttpsError("failed-precondition", "انتهت مهلة إرفاق الملف");
+    if (o.designFileUrl) throw new HttpsError("already-exists", "يوجد ملف مرفق مسبقاً");
+    tx.update(ref, { designFileUrl: url, designFileName: name });
+  });
+  return { ok: true };
+});
+
+// ─────────────────────────────────────────────────────────────
+// 4. getOrderStatus
+// ─────────────────────────────────────────────────────────────
+exports.getOrderStatus = onCall(CALL_OPTS, async (req) => {
+  const orderId = String(req.data?.orderId || "");
+  if (!/^A3M-[A-Z0-9-]{6,40}$/.test(orderId)) bad("رقم طلب غير صالح");
+  await rateLimit("status:" + clientIp(req), 60, 10 * 60 * 1000);
+  const s = await db.collection("orders").doc(orderId).get();
+  if (!s.exists) throw new HttpsError("not-found", "الطلب غير موجود");
+  const { status, paidAt } = s.data();
+  return { orderId, status, paidAt: paidAt?.toMillis?.() || null };
+});
+
+// ─────────────────────────────────────────────────────────────
+// 4b. aiChat — وسيط لبوت الموقع (المفتاح على السيرفر فقط)
+//     firebase functions:secrets:set ANTHROPIC_API_KEY
+//     اختياري: AI_MODEL (افتراضي: haiku — أرخص وكافٍ لبوت متجر)، AI_DAILY_CAP
+// ─────────────────────────────────────────────────────────────
+exports.aiChat = onRequest(
+  { cors: true, secrets: ["ANTHROPIC_API_KEY"], timeoutSeconds: 40, maxInstances: 5 },
+  async (req, res) => {
+    if (req.method !== "POST") return res.status(405).json({ error: "method" });
+    try {
+      const ip = (String(req.headers["x-forwarded-for"] || req.ip || "unknown").split(",")[0]).trim();
+      // لكل IP: 20 رسالة / 10 دقائق — وسقف يومي عام لحماية الفاتورة
+      await rateLimit("ai-ip:" + ip, 20, 10 * 60 * 1000);
+      await rateLimit("ai-day:" + new Date().toISOString().slice(0, 10), Number(process.env.AI_DAILY_CAP || 3000), 24 * 60 * 60 * 1000);
+
+      const body = req.body || {};
+      const system = typeof body.system === "string" ? body.system.slice(0, 8000) : "";
+      const msgs = Array.isArray(body.messages) ? body.messages.slice(-14) : [];
+      const clean = msgs
+        .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+        .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
+      if (!clean.length || clean[clean.length - 1].role !== "user") return res.status(400).json({ error: "bad messages" });
+
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+        // الموديل وحد الإخراج يحدّدهما السيرفر — لا يُؤخذان من المتصفح
+        body: JSON.stringify({ model: process.env.AI_MODEL || "claude-haiku-4-5-20251001", max_tokens: 700, system, messages: clean }),
+      });
+      if (!r.ok) { console.error("Anthropic HTTP", r.status); return res.status(502).json({ error: "upstream" }); }
+      const d = await r.json();
+      const reply = (d.content || []).find((b) => b.type === "text")?.text || "";
+      return res.status(200).json({ reply });
+    } catch (e) {
+      if (e instanceof HttpsError && e.code === "resource-exhausted") return res.status(429).json({ error: "rate" });
+      console.error("aiChat error:", e.message);
+      return res.status(500).json({ error: "server" });
+    }
+  }
+);
+
+// ─────────────────────────────────────────────────────────────
+// 5. Chargily (اختياري — غير مستعمل حالياً في checkout: COD و CCP فقط)
+// ─────────────────────────────────────────────────────────────
+exports.createChargilyPayment = onCall(
+  { ...CALL_OPTS, secrets: ["CHARGILY_API_KEY"] },
+  async (req) => {
+    const orderId = String(req.data?.orderId || "");
+    if (!/^A3M-[A-Z0-9-]{6,40}$/.test(orderId)) bad("رقم طلب غير صالح");
+    await rateLimit("pay:" + clientIp(req), 10, 60 * 60 * 1000);
+
+    const ref = db.collection("orders").doc(orderId);
+    const s = await ref.get();
+    if (!s.exists) throw new HttpsError("not-found", "الطلب غير موجود");
+    const o = s.data();
+    if (o.status !== "pending_payment" || o.payment?.method !== "chargily")
+      throw new HttpsError("failed-precondition", "الطلب غير قابل للدفع");
+
+    const axios = require("axios");
+    const region = "europe-west1";
+    let res;
+    try {
+      res = await axios.post(`${CHARGILY_API}/checkouts`, {
+        amount: o.pricing.total,                 // من قاعدة البيانات
+        currency: "dzd",
+        success_url: `${SITE_URL}/pages/success.html?ref=${orderId}&paid=1`,
+        failure_url: `${SITE_URL}/pages/checkout.html?ref=${orderId}&failed=1`,
+        webhook_endpoint: `https://${region}-${process.env.GCLOUD_PROJECT}.cloudfunctions.net/chargilyWebhook`,
+        description: `A3M Print — ${orderId}`,
+        locale: "ar",
+        metadata: { order_id: orderId },
+      }, { headers: { Authorization: `Bearer ${process.env.CHARGILY_API_KEY}` }, timeout: 15000 });
+    } catch (e) {
+      console.error("Chargily error:", e?.response?.data || e.message);
+      throw new HttpsError("internal", "تعذّر إنشاء رابط الدفع");
+    }
+    await ref.update({ chargilyCheckoutId: res.data.id });
+    return { checkout_url: res.data.checkout_url };
+  }
+);
+
+exports.chargilyWebhook = onRequest({ secrets: ["CHARGILY_WEBHOOK_SECRET"] }, async (req, res) => {
+  if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
+
+  // التوقيع على الـ raw body (وليس JSON.stringify(req.body)) + مقارنة ثابتة الزمن
+  const signature = String(req.headers["signature"] || "");
+  const expected = crypto.createHmac("sha256", process.env.CHARGILY_WEBHOOK_SECRET)
+    .update(req.rawBody || Buffer.from("")).digest("hex");
+  const a = Buffer.from(signature), b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    console.warn("Webhook signature mismatch");
+    return res.status(401).send("Unauthorized");
+  }
+
+  try {
+    const event = req.body;
+    const orderId = event?.data?.metadata?.order_id;
+    if (!orderId) return res.status(200).send("OK");
+
+    const ref = db.collection("orders").doc(orderId);
+    await db.runTransaction(async (tx) => {
+      const s = await tx.get(ref);
+      if (!s.exists) return;
+      const o = s.data();
+      if (o.status !== "pending_payment") return; // يمنع إعادة التنفيذ وتغيير حالة طلب مدفوع
+
+      if (event.type === "checkout.paid") {
+        if (Number(event.data.amount) !== Number(o.pricing.total)) {
+          console.error(`Amount mismatch for ${orderId}: ${event.data.amount} vs ${o.pricing.total}`);
+          tx.update(ref, { status: "payment_review", reviewNote: "amount mismatch" });
+          return;
+        }
+        tx.update(ref, { status: "paid", "payment.status": "paid", paidAt: FieldValue.serverTimestamp(),
+          chargilyData: { checkoutId: event.data.id, amount: event.data.amount, paymentMethod: event.data.payment_method } });
+      } else if (event.type === "checkout.failed") {
+        tx.update(ref, { status: "payment_failed", failedAt: FieldValue.serverTimestamp() });
+      } else if (event.type === "checkout.expired") {
+        tx.update(ref, { status: "payment_expired", expiredAt: FieldValue.serverTimestamp() });
+      }
+    });
+    return res.status(200).send("OK");
+  } catch (err) {
+    console.error("Webhook processing error:", err.message);
+    return res.status(500).send("Error"); // 500 ليعيد Chargily المحاولة (المعالجة idempotent)
+  }
+});

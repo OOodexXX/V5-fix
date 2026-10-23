@@ -32,7 +32,10 @@ export const ROUTES = {
   home:     () => navigate("index.html"),
   checkout: () => navigate("pages/checkout.html"),
   profile:  () => navigate("pages/profile.html"),
-  designer: () => navigate("pages/designer.html"),
+  // الديزاينر نافذة داخل index.html (لا توجد صفحة designer.html)
+  designer: () => typeof window.openDesigner === "function"
+    ? window.openDesigner("scratch")
+    : navigate("index.html"),
   success:  () => navigate("pages/success.html"),
   prints:   () => navigate("pages/print-types.html"),
 };

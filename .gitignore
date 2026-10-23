@@ -9,3 +9,8 @@ node_modules/
 .env
 .env.*
 *.log
+
+# Firebase
+service-account*.json
+.firebase/
+firebase-debug.log

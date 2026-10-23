@@ -23,15 +23,20 @@ or `python -m http.server 8000`, then open `index.html`. There is no build step.
 - **Product catalog and UI strings are data**: edit `scripts/data/products.json` and `translations.json`, not the JS.
 - **Language / theme / currency.** `settings/a3m-settings.js` is the cross-page settings manager (localStorage) and is meant to be included on every page. `applyLang()` in `core/config.js` sets `dir`/`lang`, applies `data-i18n` attributes, then calls optional hooks (`window._applyFullLang`, `translateDesignerUI`, …).
 - **Duplication to watch for.** `scripts/core/config.js` and `scripts/store/config.js` both set the same globals. Currency rates exist in both `utils/constants.js` and `a3m-settings.js`. Keep them in sync or merge them, and check both before changing a value.
-- **Firebase** (CDN SDK v10.12.0, Auth + Firestore). `scripts/services/firebase.js`, `pages/admin.html`, `chat.html` and `checkout.html` all import `firebaseConfig` from `scripts/services/firebase-config.js`. **That file is not in the repo**, so you have to create it locally for login and orders to work. Orders go to the Firestore `orders` collection. The admin page checks the `admin` custom claim on the ID token, so admin access has to be granted server-side. Hiding UI isn't enough, and Firestore rules must enforce it too.
+- **Firebase** (project `a3mmedia-b4abb`, CDN SDK v10.12.0, Auth + Firestore). `scripts/services/firebase.js`, `pages/admin.html`, `chat.html` and `checkout.html` all import from `scripts/services/firebase-config.js`, which is the single source for the web config. It also holds `FUNCTIONS_REGION` and the `SERVER_ORDERS` switch (browser-side order writes vs. the `placeOrder` Cloud Function). Orders go to the Firestore `orders` collection. The admin page requires the `admin` custom claim on the ID token. You grant it with `tools/set-admin-claim.js`, and `firestore.rules` / `storage.rules` enforce the same check.
+- **Backend** lives in `functions/` (Cloud Functions: `placeOrder` with server-side pricing from `functions/catalog.js`, discount codes from the Firestore `discountCodes` collection, the Chargily payment + webhook, and the `aiChat` proxy). `firebase.json` wires up the rules, functions and hosting. Hosting serves the repo root and ignores the backend files. **`CHANGES.md` gives the deploy order**: set the admin claim *before* deploying the rules, or you lock yourself out of the admin panel.
+  ```bash
+  firebase deploy --only firestore:rules,storage
+  firebase deploy --only functions
+  ```
 - **Checkout email** uses EmailJS (`pages/checkout.html`, template body in `pages/emailjs-template.html`). The EmailJS public key is a public, browser-side value.
 - **AI assistant** (`scripts/ai/ai.js`) has three modes from localStorage / `window.A3M_AI_*`: `local` (default, no network), `proxy` (POSTs to a backend URL) and `direct` (calls the Anthropic API from the browser with the user's key). `direct` is only allowed on localhost (`IS_DEV_HOST`). Production must use `proxy`, so never put a real API key in the code.
-- **3D preview** uses three.js r128 from cdnjs and the `.obj` models in `Assets/3d/`.
+- **3D preview** uses three.js r128 from cdnjs and the `.obj` models in `assets/3d/`.
+- **The designer** is a modal inside `index.html` (`window.openDesigner`). There is no designer page.
 
-## Known broken paths
+## Paths
 
-- The folder is `Assets/`, but the code references `assets/` (lowercase). This works on Windows but breaks on case-sensitive hosting (Linux, GitHub Pages, Firebase Hosting). Fix this before deploying.
-- `pages/print-types.html` and `pages/profile.html` load `../js/a3m-settings.js`, and `pages/preview3d_snippet.html` loads `./js/preview3d.js`. There is no `js/` folder. The real files are in `scripts/settings/` and `scripts/designer/`.
+Hosting is case-sensitive, but Windows isn't, so a wrong-case path works locally and then breaks once deployed. Asset folders and file names are lowercase with no spaces (`assets/`, not `Assets/`). To rename only the case of a file or folder, go through a temporary name: `git mv Assets tmp && git mv tmp assets`.
 
 ## Conventions
 

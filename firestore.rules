@@ -1,0 +1,106 @@
+rules_version = '2';
+// ============================================================
+// A3M Print – Firestore Rules
+// المبدأ: كل شيء مرفوض افتراضياً، والمسموح مكتوب صراحة.
+// الأدمن = مستخدم عنده custom claim  admin == true  (tools/set-admin-claim.js)
+//
+// المرحلة 1 (الآن): الزبون يقدر ينشئ الطلب من المتصفح بشرط شكل صارم.
+// المرحلة 2 (بعد تفعيل SERVER_ORDERS=true): غيّر في match /orders:
+//      allow create: if false;
+// لأن الطلب يُنشأ حينها من Cloud Function (تتجاوز القواعد).
+// ============================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn()  { return request.auth != null; }
+    function isAdmin()   { return signedIn() && request.auth.token.admin == true; }
+    function isOwner(u)  { return signedIn() && request.auth.uid == u; }
+    function validOrderId(id) { return id.matches('^A3M-[A-Z0-9-]{6,40}$'); }
+
+    // ───────── المستخدمون ─────────
+    // الحقول الحساسة (xp, followers, sold, designs ...) لا يكتبها المتصفح أبداً
+    match /users/{uid} {
+      allow get:  if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(
+             ['name','email','username','joinDate','xp','followers','following','designs','sold'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.get('xp', 0) == 0
+        && request.resource.data.get('followers', 0) == 0
+        && request.resource.data.get('following', 0) == 0
+        && request.resource.data.get('designs', 0) == 0
+        && request.resource.data.get('sold', 0) == 0;
+
+      allow update: if isAdmin()
+        || (isOwner(uid)
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['name','username']));
+
+      allow delete: if isAdmin();
+    }
+
+    // ───────── الطلبات ─────────
+    match /orders/{orderId} {
+      // get بمعرّف الطلب (الزبون يتابع طلبه من chat.html). list للأدمن أو لصاحب الحساب فقط.
+      allow get:  if validOrderId(orderId) || isAdmin();
+      allow list: if isAdmin()
+                  || (signedIn() && resource.data.userId == request.auth.uid);
+
+      // المرحلة 1: إنشاء بشكل صارم. (المرحلة 2: اجعلها false)
+      allow create: if validOrderId(orderId)
+        && request.resource.data.keys().hasOnly(
+             ['id','status','createdAt','customer','payment','cart','pricing','statusHistory','userId'])
+        && request.resource.data.id == orderId
+        && request.resource.data.status == 'pending'
+        && request.resource.data.customer is map
+        && request.resource.data.customer.name is string
+        && request.resource.data.customer.name.size() <= 100
+        && request.resource.data.customer.phone is string
+        && request.resource.data.customer.phone.size() <= 20
+        && request.resource.data.customer.address is string
+        && request.resource.data.customer.address.size() <= 400
+        && request.resource.data.cart is list
+        && request.resource.data.cart.size() >= 1 && request.resource.data.cart.size() <= 40
+        && request.resource.data.pricing.total is number
+        && request.resource.data.pricing.total >= 0
+        && request.resource.data.pricing.total <= 5000000
+        && (!('userId' in request.resource.data)
+            || request.resource.data.userId == null
+            || (signedIn() && request.resource.data.userId == request.auth.uid));
+
+      // تغيير الحالة/الحذف للأدمن فقط
+      allow update, delete: if isAdmin();
+
+      // ───────── رسائل الشات ─────────
+      match /messages/{msgId} {
+        allow get, list: if validOrderId(orderId) || isAdmin();
+
+        allow create:
+          if isAdmin()
+          || (request.resource.data.role == 'customer'
+              && exists(/databases/$(database)/documents/orders/$(orderId))
+              && request.resource.data.keys().hasOnly(
+                   ['text','role','createdAt','read','fileUrl','fileType'])
+              && request.resource.data.text is string
+              && request.resource.data.text.size() <= 2000
+              && request.resource.data.createdAt == request.time
+              && request.resource.data.read == false
+              && (!('fileUrl' in request.resource.data)
+                  || (request.resource.data.fileUrl is string
+                      && request.resource.data.fileUrl.size() < 1500
+                      && request.resource.data.fileUrl.matches('^https://firebasestorage\\.googleapis\\.com/.*'))));
+
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // ───────── كل شيء آخر مرفوض ─────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
