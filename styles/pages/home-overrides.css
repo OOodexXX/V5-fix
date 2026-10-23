@@ -487,3 +487,9 @@
 }
 .stamp-file-btn:hover { background: rgba(37,99,235,.22); border-color: var(--accent, #2563eb); }
 .stamp-file-btn:has(+ .stamp-file-input:focus-visible) { outline: 2px solid var(--accent, #2563eb); outline-offset: 2px; }
+
+/* ── Menu icons (SVG بدل الإيموجي) ── */
+.sb-head { display: inline-flex; align-items: center; gap: .55rem; }
+.sb-ic { width: 18px; height: 18px; flex-shrink: 0; color: var(--accent, #2563eb); }
+.nav-ic { width: 18px; height: 18px; display: block; }
+#cartEmoji { display: inline-flex; }
