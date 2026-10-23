@@ -59,6 +59,17 @@
     } catch (e) {}
   }
 
+  function translateDataAttrs(lang, root) {
+    (root || document).querySelectorAll("[data-ar]").forEach(function (el) {
+      var val = el.getAttribute("data-" + lang) || el.getAttribute("data-en");
+      if (val != null) el.textContent = val;
+    });
+    (root || document).querySelectorAll("[data-ph-ar]").forEach(function (el) {
+      var val = el.getAttribute("data-ph-" + lang) || el.getAttribute("data-ph-en");
+      if (val != null) el.setAttribute("placeholder", val);
+    });
+  }
+
   // ── Apply Language ──
   function applyLang(lang) {
     const validLangs = ["ar", "en", "fr"];
@@ -73,6 +84,10 @@
       const t = window.A3M_I18N && window.A3M_I18N[lang];
       if (t && t[key]) el.textContent = t[key];
     });
+
+    // ✅ ترجمة بسيطة في كل الصفحات: <span data-ar="…" data-en="…" data-fr="…">
+    //    (نفس طريقة .sb-t في السايدبار). placeholder: data-ph-ar / data-ph-en / data-ph-fr
+    translateDataAttrs(lang, document);
 
     // Fire global event for page-specific handlers
     document.dispatchEvent(new CustomEvent("a3m:lang", {
@@ -196,6 +211,9 @@
     },
 
     normalizeTheme: normalizeTheme,
+
+    // للمحتوى اللي يتبنى بالـ JS بعد تحميل الصفحة
+    translate: function (root) { translateDataAttrs(loadSettings().lang, root); },
 
     setCurrency: function (currency) {
       var s = loadSettings();

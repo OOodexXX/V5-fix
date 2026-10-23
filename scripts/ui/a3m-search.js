@@ -207,3 +207,28 @@
     };
   });
 })();
+
+/* ══════════════════════════════════════════
+   MOBILE SEARCH TOGGLE — في الهاتف البحث أيقونة، يتفتح تحت الهيدر
+══════════════════════════════════════════ */
+(function(){
+  'use strict';
+  function setOpen(open){
+    var nav = document.querySelector('nav.a3m-nav');
+    var btn = document.getElementById('a3mSearchToggle');
+    if(!nav) return;
+    nav.classList.toggle('search-open', open);
+    if(btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    var input = document.getElementById('a3mSearchInput');
+    if(open && input) input.focus();
+  }
+  window.a3mToggleMobileSearch = function(){
+    var nav = document.querySelector('nav.a3m-nav');
+    setOpen(!(nav && nav.classList.contains('search-open')));
+  };
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') setOpen(false); });
+  document.addEventListener('click', function(e){
+    var nav = document.querySelector('nav.a3m-nav.search-open');
+    if(nav && !nav.contains(e.target)) setOpen(false);
+  });
+})();

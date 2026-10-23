@@ -109,10 +109,7 @@
   .srch-hl { color: var(--accent,#2563eb); }
   .srch-empty { padding: 1.2rem 1rem; font-size: 13px; color: #6b7280; text-align: center; font-family: 'Cairo', sans-serif; }
   @media (max-width: 900px) { .a3m-search-wrap { max-width: 200px; } }
-  @media (max-width: 680px) {
-    .a3m-search-wrap { order: 10; max-width: 100%; width: 100%; }
-    .a3m-nav { flex-wrap: wrap; height: auto; padding: .5rem 1rem; }
-  }
+  /* mobile header: see the MOBILE HEADER block at the end of this file */
 
   /* ── Designer 3D button ── */
   .ds-3d-btn {
@@ -431,3 +428,62 @@
   transition: border-color .2s, color .2s; flex-shrink: 0;
 }
 .ps-back-home:hover { border-color: #c9a84c; color: #c9a84c; }
+
+/* ════════════════════════════════════════
+   MOBILE HEADER (≤680px) — سطر واحد بدل 3 أسطر كانت تخرج من الهيدر وتغطي الصفحة
+   البحث يتحوّل لأيقونة، ويتفتح تحت الهيدر بعرض الشاشة (a3mToggleMobileSearch في a3m-search.js)
+════════════════════════════════════════ */
+.a3m-search-toggle { display: none; }
+@media (max-width: 680px) {
+  .a3m-nav { flex-wrap: nowrap; height: 56px; padding: 0 .75rem; gap: .4rem; }
+  .a3m-nav .nav-left { gap: .35rem; flex-shrink: 0; }
+  .a3m-nav .a3m-logo { font-size: 1.25rem; }
+  .a3m-nav .nav-right { flex-wrap: nowrap; gap: .35rem; margin-inline-start: auto; }
+  .a3m-nav .a3m-design-btn,
+  .a3m-nav .acc-btn .acc-label { display: none; }
+  /* زر الحساب: سكريبتات كثيرة تكتب فيه نص ("👤 حساب") → في الهاتف نخبّي النص ونبيّن أيقونة */
+  .a3m-nav .acc-btn { font-size: 0; width: 36px; height: 32px; padding: 0; justify-content: center; gap: 0; }
+  .a3m-nav .acc-btn .acc-avatar { font-size: 11px; }
+  .a3m-nav .acc-btn:not(:has(.acc-avatar))::before {
+    content: ""; width: 18px; height: 18px; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4 4-6 8-6s8 2 8 6'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4 4-6 8-6s8 2 8 6'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+
+  .a3m-search-toggle {
+    display: flex; align-items: center; justify-content: center;
+    width: 36px; height: 32px; border-radius: 8px; cursor: pointer;
+    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1);
+    color: var(--txt2, #94a3b8);
+  }
+  .a3m-nav.search-open .a3m-search-toggle { color: var(--accent, #2563eb); border-color: var(--accent, #2563eb); }
+
+  .a3m-search-wrap { display: none; }
+  .a3m-nav.search-open .a3m-search-wrap {
+    display: flex; position: absolute; top: 100%; left: 0; right: 0;
+    max-width: none; min-width: 0; padding: .6rem .75rem;
+    background: var(--bg2, #111827); border-bottom: 1px solid var(--border, rgba(255,255,255,.07));
+    box-shadow: 0 8px 20px rgba(0,0,0,.25);
+  }
+  .a3m-nav.search-open .a3m-search-input { font-size: 16px; } /* 16px: يمنع iOS من تكبير الصفحة */
+  [dir="rtl"] .a3m-nav.search-open .a3m-search-icon,
+  [dir="rtl"] .a3m-nav.search-open .a3m-search-clear { left: 1.45rem; }
+  .a3m-nav.search-open .a3m-search-icon,
+  .a3m-nav.search-open .a3m-search-clear { right: 1.45rem; }
+  [dir="rtl"] .a3m-nav.search-open .a3m-search-icon,
+  [dir="rtl"] .a3m-nav.search-open .a3m-search-clear { right: auto; }
+}
+
+/* ── Stamp file picker — زر مترجم بدل زر المتصفح ("No file chosen") ── */
+.stamp-file-input {
+  position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none;
+}
+.stamp-file-btn {
+  display: inline-flex; align-items: center; gap: .35rem; cursor: pointer;
+  padding: .4rem .8rem; border-radius: 8px; font-size: 12px; font-weight: 700;
+  font-family: 'Cairo', sans-serif; color: var(--txt, #f1f5f9);
+  background: rgba(37,99,235,.12); border: 1px solid rgba(37,99,235,.35);
+  transition: background .2s, border-color .2s;
+}
+.stamp-file-btn:hover { background: rgba(37,99,235,.22); border-color: var(--accent, #2563eb); }
+.stamp-file-btn:has(+ .stamp-file-input:focus-visible) { outline: 2px solid var(--accent, #2563eb); outline-offset: 2px; }

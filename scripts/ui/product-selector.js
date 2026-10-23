@@ -12,7 +12,7 @@
     { id:'tshirt',      icon:'👕', img:'assets/images/tshirts/white_t_model2.jpg',                                         ar:'تيشيرت',          en:'T-Shirt',      hasSub:false, scratchSoon:true  },
     { id:'hoodie',      icon:'🧥', img:'assets/images/hoodies/black_hoodie_model4.jpg',                                         ar:'هودي',            en:'Hoodie',       hasSub:false, scratchSoon:true  },
     { id:'papers',      icon:'📄', img:'null',                                         ar:'أوراق',           en:'Papers',       hasSub:true,  scratchSoon:true  },
-    { id:'packs',       icon:'📦', img:'assets/images/Packaging_bags/white_Packaging_bag_model1.jpg',                                         ar:'حقائب وباكات',   en:'Packs',        hasSub:true,  scratchSoon:true  },
+    { id:'packs',       icon:'📦', img:'assets/images/packaging_bags/white_Packaging_bag_model1.jpg',                                         ar:'حقائب وباكات',   en:'Packs',        hasSub:true,  scratchSoon:true  },
     { id:'accessories', icon:'🔑', img:'assets/images/keychains/white_keychain_model1.jpg',                                         ar:'إكسسوارات',       en:'Accessories',  hasSub:true,  scratchSoon:true  },
     { id:'stamps',      icon:'🔖', img:'null',                                         ar:'أختام',           en:'Stamps',       hasSub:'size',scratchSoon:false },
   ];

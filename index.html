@@ -318,49 +318,49 @@
 
     <!-- Screen 0: Mode selection -->
     <div id="ps-s0" class="ps-screen active">
-      <button class="ps-back" onclick="closeProductSelector()">← Back to Store</button>
-      <div class="ps-title">How do you want to <span>start?</span></div>
-      <div class="ps-sub">Choose your design method</div>
+      <button class="ps-back" onclick="closeProductSelector()"><span data-ar="→ رجوع للمتجر" data-en="← Back to Store" data-fr="← Retour à la boutique">→ رجوع للمتجر</span></button>
+      <div class="ps-title"><bdi data-ar="كيف تريد" data-en="How do you want to" data-fr="Comment voulez-vous">كيف تريد</bdi> <span data-ar="أن تبدأ؟" data-en="start?" data-fr="commencer ?">أن تبدأ؟</span></div>
+      <div class="ps-sub"><span data-ar="اختر طريقة التصميم" data-en="Choose your design method" data-fr="Choisissez votre méthode de création">اختر طريقة التصميم</span></div>
       <div class="ps-mode-grid">
         <div class="ps-mode-card" onclick="psPickMode('template')">
-          <div class="ps-mc-badge">⚡ Fastest</div>
+          <div class="ps-mc-badge"><span data-ar="⚡ الأسرع" data-en="⚡ Fastest" data-fr="⚡ Le plus rapide">⚡ الأسرع</span></div>
           <div class="ps-mc-img-wrap">
             <span class="ps-mc-icon" style="font-size:3.5rem;display:flex;align-items:center;justify-content:center;height:80px">🎨</span>
           </div>
-          <div class="ps-mc-title">Ready Templates</div>
-          <div class="ps-mc-desc">Start from a professional template and customize it however you like</div>
+          <div class="ps-mc-title"><span data-ar="قوالب جاهزة" data-en="Ready Templates" data-fr="Modèles prêts">قوالب جاهزة</span></div>
+          <div class="ps-mc-desc"><span data-ar="ابدأ من قالب احترافي وعدّله كما تشاء" data-en="Start from a professional template and customize it however you like" data-fr="Partez d'un modèle professionnel et personnalisez-le à votre guise">ابدأ من قالب احترافي وعدّله كما تشاء</span></div>
         </div>
         <div class="ps-mode-card scratch" onclick="psPickMode('scratch')">
           <div class="ps-mc-img-wrap">
             <span class="ps-mc-icon" style="font-size:3.5rem;display:flex;align-items:center;justify-content:center;height:80px">✏️</span>
           </div>
-          <div class="ps-mc-title">From Scratch</div>
-          <div class="ps-mc-desc">Full control over canvas size and every detail — like Illustrator</div>
+          <div class="ps-mc-title"><span data-ar="من الصفر" data-en="From Scratch" data-fr="Partir de zéro">من الصفر</span></div>
+          <div class="ps-mc-desc"><span data-ar="تحكّم كامل في مقاس اللوحة وكل التفاصيل — مثل Illustrator" data-en="Full control over canvas size and every detail — like Illustrator" data-fr="Contrôle total de la taille du canevas et de chaque détail — comme Illustrator">تحكّم كامل في مقاس اللوحة وكل التفاصيل — مثل Illustrator</span></div>
         </div>
       </div>
     </div>
 
     <!-- Screen 1: Category -->
     <div id="ps-s1" class="ps-screen">
-      <button class="ps-back" onclick="psGoBack()">← Back</button>
-      <div class="ps-title" id="ps-s1-title">Choose <span>Category</span></div>
-      <div class="ps-sub"   id="ps-s1-sub">Select the product type you want to design</div>
+      <button class="ps-back" onclick="psGoBack()"><span data-ar="→ رجوع" data-en="← Back" data-fr="← Retour">→ رجوع</span></button>
+      <div class="ps-title" id="ps-s1-title"><bdi data-ar="اختر" data-en="Choose" data-fr="Choisissez">اختر</bdi> <span data-ar="الفئة" data-en="Category" data-fr="la catégorie">الفئة</span></div>
+      <div class="ps-sub"   id="ps-s1-sub"><span data-ar="اختر نوع المنتج الذي تريد تصميمه" data-en="Select the product type you want to design" data-fr="Sélectionnez le type de produit à personnaliser">اختر نوع المنتج الذي تريد تصميمه</span></div>
       <div class="ps-cat-grid" id="psCatGrid"></div>
     </div>
 
     <!-- Screen 2: Sub-category -->
     <div id="ps-s2" class="ps-screen">
-      <button class="ps-back" onclick="psGoBack()">← Back</button>
-      <div class="ps-title" id="ps-s2-title">Choose <span>Type</span></div>
+      <button class="ps-back" onclick="psGoBack()"><span data-ar="→ رجوع" data-en="← Back" data-fr="← Retour">→ رجوع</span></button>
+      <div class="ps-title" id="ps-s2-title"><bdi data-ar="اختر" data-en="Choose" data-fr="Choisissez">اختر</bdi> <span data-ar="النوع" data-en="Type" data-fr="le type">النوع</span></div>
       <div class="ps-sub"   id="ps-s2-sub"></div>
       <div class="ps-sub-grid" id="psSubGrid"></div>
     </div>
 
     <!-- Screen 3: Stamp sizes -->
     <div id="ps-s3" class="ps-screen">
-      <button class="ps-back" onclick="psGoBack()">← Back</button>
-      <div class="ps-title">Choose <span>Stamp Size</span></div>
-      <div class="ps-sub">Select the size that fits your needs</div>
+      <button class="ps-back" onclick="psGoBack()"><span data-ar="→ رجوع" data-en="← Back" data-fr="← Retour">→ رجوع</span></button>
+      <div class="ps-title"><bdi data-ar="اختر" data-en="Choose" data-fr="Choisissez">اختر</bdi> <span data-ar="مقاس الختم" data-en="Stamp Size" data-fr="la taille du tampon">مقاس الختم</span></div>
+      <div class="ps-sub"><span data-ar="اختر المقاس المناسب لاحتياجك" data-en="Select the size that fits your needs" data-fr="Choisissez la taille adaptée à vos besoins">اختر المقاس المناسب لاحتياجك</span></div>
       <div class="ps-stamp-grid" id="psStampGrid"></div>
     </div>
 
@@ -469,17 +469,17 @@
         <span class="sidebar-arrow">›</span>
       </div>
       <div class="sidebar-sub" id="sub-theme" style="padding:.8rem 1.3rem">
-        <div style="font-size:11px;color:var(--txt3);margin-bottom:.5rem;font-weight:700">Color</div>
+        <div style="font-size:11px;color:var(--txt3);margin-bottom:.5rem;font-weight:700"><span data-ar="اللون" data-en="Color" data-fr="Couleur">اللون</span></div>
         <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.7rem">
           <button class="theme-color-btn" style="background:linear-gradient(135deg,#0b0f19,#2563eb)" title="Blue"   onclick="setThemeColor('blue');event.stopPropagation()"></button>
           <button class="theme-color-btn" style="background:linear-gradient(135deg,#1a1510,#b5832a)" title="Beige"  onclick="setThemeColor('beige');event.stopPropagation()"></button>
           <button class="theme-color-btn" style="background:linear-gradient(135deg,#0d0b1a,#7c3aed)" title="Purple" onclick="setThemeColor('purple');event.stopPropagation()"></button>
           <button class="theme-color-btn" style="background:linear-gradient(135deg,#18181b,#c0c0c0)" title="White"  onclick="setThemeColor('white');event.stopPropagation()"></button>
         </div>
-        <div style="font-size:11px;color:var(--txt3);margin-bottom:.4rem;font-weight:700">Mode</div>
+        <div style="font-size:11px;color:var(--txt3);margin-bottom:.4rem;font-weight:700"><span data-ar="الوضع" data-en="Mode" data-fr="Mode">الوضع</span></div>
         <div style="display:flex;gap:.4rem">
-          <button class="theme-mode-btn" onclick="setThemeMode('dark');event.stopPropagation()">🌙 Dark</button>
-          <button class="theme-mode-btn" onclick="setThemeMode('light');event.stopPropagation()">☀️ Light</button>
+          <button class="theme-mode-btn" onclick="setThemeMode('dark');event.stopPropagation()"><span data-ar="🌙 داكن" data-en="🌙 Dark" data-fr="🌙 Sombre">🌙 داكن</span></button>
+          <button class="theme-mode-btn" onclick="setThemeMode('light');event.stopPropagation()"><span data-ar="☀️ فاتح" data-en="☀️ Light" data-fr="☀️ Clair">☀️ فاتح</span></button>
         </div>
       </div>
     </div>
@@ -563,6 +563,10 @@
   </div>
 
   <div class="nav-right">
+    <button class="a3m-search-toggle" id="a3mSearchToggle" onclick="a3mToggleMobileSearch()" aria-label="بحث" aria-expanded="false" aria-controls="a3mSearchWrap">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+    </button>
+
     <button class="a3m-theme-btn" id="navSettingsBtn" onclick="openNavSettings()" title="الإعدادات" style="display:flex;align-items:center;gap:.35rem;padding:.36rem .7rem;font-size:.8rem;font-weight:700;color:var(--txt2)">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
       <span id="navSettingsBtnLbl" style="display:none">الإعدادات</span>
@@ -855,11 +859,11 @@
       </div>
       <div class="stamp-card-body">
         <div class="stamp-name" id="st1n">Self-Inking Stamp</div>
-        <div class="stamp-desc" id="st1d">Business address, logo or signature. Re-inkable. Available in multiple sizes.</div>
+        <div class="stamp-desc" id="st1d" data-ar="عنوان الشركة أو الشعار أو التوقيع. يُعاد تعبئته بالحبر. متوفر بعدة مقاسات." data-en="Business address, logo or signature. Re-inkable. Available in multiple sizes." data-fr="Adresse, logo ou signature. Rechargeable. Disponible en plusieurs tailles.">عنوان الشركة أو الشعار أو التوقيع. يُعاد تعبئته بالحبر. متوفر بعدة مقاسات.</div>
         <div style="width:100%;padding:.65rem .8rem;background:rgba(37,99,235,.07);border:1px dashed rgba(37,99,235,.35);border-radius:10px;margin-top:.2rem">
           <label style="font-size:11px;font-weight:800;color:var(--gold);letter-spacing:.4px;display:block;margin-bottom:.35rem" id="st1uploadLabel">📎 رفع ملف التصميم أو السجل التجاري</label>
-          <input type="file" accept="image/*,.pdf" id="stampUpload1"
-            style="font-size:11px;color:var(--txt3);width:100%;background:transparent;border:none;outline:none;cursor:pointer"
+          <label for="stampUpload1" class="stamp-file-btn"><span data-ar="📁 اختر ملفاً" data-en="📁 Choose a file" data-fr="📁 Choisir un fichier">📁 اختر ملفاً</span></label>
+          <input type="file" accept="image/*,.pdf" id="stampUpload1" class="stamp-file-input"
             onchange="handleStampUpload(this,'1')"/>
           <div id="stampUpload1Status" style="font-size:10.5px;color:#22c55e;margin-top:.3rem;display:none"></div>
         </div>
@@ -877,11 +881,11 @@
       </div>
       <div class="stamp-card-body">
         <div class="stamp-name" id="st2n">Round Seal Stamp</div>
-        <div class="stamp-desc" id="st2d">Official round stamp for documents, certificates and company seals.</div>
+        <div class="stamp-desc" id="st2d" data-ar="ختم دائري رسمي للوثائق والشهادات وأختام الشركات." data-en="Official round stamp for documents, certificates and company seals." data-fr="Tampon rond officiel pour documents, certificats et sceaux d'entreprise.">ختم دائري رسمي للوثائق والشهادات وأختام الشركات.</div>
         <div style="width:100%;padding:.65rem .8rem;background:rgba(37,99,235,.07);border:1px dashed rgba(37,99,235,.35);border-radius:10px;margin-top:.2rem">
           <label style="font-size:11px;font-weight:800;color:var(--gold);letter-spacing:.4px;display:block;margin-bottom:.35rem" id="st2uploadLabel">📎 رفع ملف التصميم أو السجل التجاري</label>
-          <input type="file" accept="image/*,.pdf" id="stampUpload2"
-            style="font-size:11px;color:var(--txt3);width:100%;background:transparent;border:none;outline:none;cursor:pointer"
+          <label for="stampUpload2" class="stamp-file-btn"><span data-ar="📁 اختر ملفاً" data-en="📁 Choose a file" data-fr="📁 Choisir un fichier">📁 اختر ملفاً</span></label>
+          <input type="file" accept="image/*,.pdf" id="stampUpload2" class="stamp-file-input"
             onchange="handleStampUpload(this,'2')"/>
           <div id="stampUpload2Status" style="font-size:10.5px;color:#22c55e;margin-top:.3rem;display:none"></div>
         </div>
@@ -901,7 +905,7 @@
       </div>
       <div class="stamp-card-body">
         <div class="stamp-name" id="st3n">Wax Seal Stamp</div>
-        <div class="stamp-desc" id="st3d">Elegant wax seals for invitations, packaging and premium gifts.</div>
+        <div class="stamp-desc" id="st3d" data-ar="أختام شمع أنيقة للدعوات والتغليف والهدايا الفاخرة." data-en="Elegant wax seals for invitations, packaging and premium gifts." data-fr="Sceaux de cire élégants pour invitations, emballages et cadeaux haut de gamme.">أختام شمع أنيقة للدعوات والتغليف والهدايا الفاخرة.</div>
         <button class="stamp-btn" disabled style="opacity:.5;cursor:not-allowed;background:var(--bg3);color:var(--txt3);border:1px solid var(--border2)">Coming Soon</button>
       </div>
     </div>
@@ -918,7 +922,7 @@
       </div>
       <div class="stamp-card-body">
         <div class="stamp-name" id="st4n">Custom Rubber Stamp</div>
-        <div class="stamp-desc" id="st4d">Any shape, any size. Perfect for craft projects, invoices and packaging.</div>
+        <div class="stamp-desc" id="st4d" data-ar="أي شكل وأي مقاس. مثالي للأعمال اليدوية والفواتير والتغليف." data-en="Any shape, any size. Perfect for craft projects, invoices and packaging." data-fr="Toute forme, toute taille. Idéal pour l'artisanat, les factures et l'emballage.">أي شكل وأي مقاس. مثالي للأعمال اليدوية والفواتير والتغليف.</div>
         <button class="stamp-btn" disabled style="opacity:.5;cursor:not-allowed;background:var(--bg3);color:var(--txt3);border:1px solid var(--border2)">Coming Soon</button>
       </div>
     </div>
@@ -1064,7 +1068,7 @@
   <div class="community-header">
     <div class="community-eyebrow">👥 المجتمع</div>
     <div class="community-title">
-      Community <span class="r">Designs</span> <span class="g">✦</span>
+      <bdi data-ar="تصاميم" data-en="Community" data-fr="Designs">تصاميم</bdi> <span class="r" data-ar="المجتمع" data-en="Designs" data-fr="de la communauté">المجتمع</span> <span class="g">✦</span>
     </div>
     <p class="community-sub" id="communitySubText">
       تصاميم أعضاء المجتمع — صمّم، انشر، وكن مصدر إلهام للآخرين
@@ -1959,8 +1963,8 @@
             <div class="acc-avatar-edit">✏</div>
           </div>
           <div>
-            <div class="acc-name"     id="accName">Ahmed</div>
-            <div class="acc-username" id="accUsername">@ahmed</div>
+            <div class="acc-name"     id="accName"></div>
+            <div class="acc-username" id="accUsername"></div>
             <button style="margin-top:.5rem;background:none;border:1px solid var(--border2);border-radius:6px;padding:4px 12px;cursor:pointer;font-size:11px;color:var(--accent);font-family:inherit;transition:.2s"
               onclick="doLogout()"
               onmouseover="this.style.background='var(--accent)';this.style.color='#fff'"
@@ -2116,7 +2120,7 @@
 
   <div class="footer-bottom">
     <p>© 2009 <strong>A3M Print</strong> — <span id="ft-rights">جميع الحقوق محفوظة</span></p>
-    <p>Made with <span class="footer-heart">❤️</span> in Algeria 🇩🇿</p>
+    <p><span data-ar="صُنع بـ" data-en="Made with" data-fr="Fait avec">صُنع بـ</span> <span class="footer-heart">❤️</span> <span data-ar="في الجزائر" data-en="in Algeria" data-fr="en Algérie">في الجزائر</span> 🇩🇿</p>
   </div>
 </footer>
 

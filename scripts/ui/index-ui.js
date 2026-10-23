@@ -72,7 +72,9 @@ window.openOrderFormWithStamp = function(stampType) {
     }
   }
   const noteEl = document.getElementById('orderNote') || document.getElementById('customNote') || document.querySelector('textarea[name="note"]');
-  if (noteEl) noteEl.value = 'نوع الختم: ' + stampType + (window._stampFiles[1] ? ' | ملف مرفق: ' + window._stampFiles[1].name : '');
+  // ✅ FIX: كان يذكر ملف الختم الأول فقط ([1]) حتى لو الزبون رفع الملف في الختم الثاني
+  const attached = Object.values(window._stampFiles).map(function (f) { return f.name; }).join('، ');
+  if (noteEl) noteEl.value = 'نوع الختم: ' + stampType + (attached ? ' | ملف مرفق: ' + attached : '');
   if (typeof openOrderForm === 'function') openOrderForm();
 };
 

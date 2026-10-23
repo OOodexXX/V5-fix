@@ -420,10 +420,7 @@
    RESPONSIVE
 ══════════════════════════════════════════════════════════ */
 @media (max-width: 900px) { .a3m-search-wrap { max-width: 200px; } }
-@media (max-width: 680px) {
-  .a3m-search-wrap { order: 10; max-width: 100%; width: 100%; }
-  .a3m-nav { flex-wrap: wrap; height: auto; padding: .5rem 1rem; }
-}
+/* mobile header: see the MOBILE HEADER block at the end of home-overrides.css */
 @media (max-width: 600px) {
   .p3d-hint-row { display: none; }
   .p3d-prod-tabs .p3d-prod-tab { font-size: 13px; padding: 3px 5px; }
