@@ -190,11 +190,10 @@
       "#sidebar {",
       "  transition: transform .28s cubic-bezier(.4,0,.2,1) !important;",
       "}",
+      // ✅ FIX: السايدبار "sidebar-left" على اليسار في كل اللغات. translateX(100%) في RTL
+      //    كان يرجّعه للشاشة وهو مغلق (يغطي الصفحة، خاصة في الهاتف).
       "#sidebar:not(.open) {",
-      "  transform: translateX(100%) !important;",
-      "}",
-      "html[dir='ltr'] #sidebar:not(.open) {",
-      "  transform: translateX(-100%) !important;",
+      "  transform: translateX(-110%) !important;",
       "}",
       "#sidebar.open {",
       "  transform: translateX(0) !important;",
