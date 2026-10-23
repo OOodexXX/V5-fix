@@ -182,8 +182,118 @@
   })();
   </script>
 
+<!-- ══════════════════════════════════════════════════════════
+       PRELOADER CSS — inline باش تظهر قبل ما يتحمّل أي ملف CSS
+       الألوان من html.<theme> (سكريبت FOUC فوق يحطه قبل الرسم)
+  ══════════════════════════════════════════════════════════ -->
+  <style>
+    html[data-loading] { overflow: hidden; }
+    #a3m-preloader {
+      --pl-bg: #0b0f19; --pl-txt: #ffffff; --pl-accent: #2563eb; --pl-gold: #c9a84c;
+      position: fixed; inset: 0; z-index: 2147483000;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      background: var(--pl-bg); color: var(--pl-txt);
+      transition: opacity .45s ease, visibility .45s ease;
+    }
+    html.blue-light   #a3m-preloader { --pl-bg: #f0f4ff; --pl-txt: #0f1c3d; }
+    html.beige-dark   #a3m-preloader { --pl-bg: #1a1510; --pl-txt: #f5ead8; --pl-accent: #b5832a; }
+    html.beige-light  #a3m-preloader { --pl-bg: #fdf8f0; --pl-txt: #2d1f0a; --pl-accent: #b5832a; }
+    html.purple-dark  #a3m-preloader { --pl-bg: #0d0b1a; --pl-txt: #f0eeff; --pl-accent: #7c3aed; }
+    html.purple-light #a3m-preloader { --pl-bg: #f5f3ff; --pl-txt: #1e1b4b; --pl-accent: #7c3aed; }
+    html.white-light  #a3m-preloader { --pl-bg: #f5f5f5; --pl-txt: #111827; --pl-accent: #374151; }
+    html.white-dark   #a3m-preloader { --pl-bg: #18181b; --pl-txt: #f4f4f5; --pl-accent: #c0c0c0; }
+    #a3m-preloader.pl-hide { opacity: 0; visibility: hidden; pointer-events: none; }
+    #a3m-preloader .pl-logo {
+      direction: ltr; display: flex; align-items: baseline;
+      font-family: 'Permanent Marker', cursive; font-size: clamp(48px, 12vw, 84px); line-height: 1;
+    }
+    #a3m-preloader .pl-logo span { display: inline-block; opacity: 0; transform: translateY(14px);
+      animation: pl-in .5s cubic-bezier(.2,.7,.2,1) forwards; }
+    #a3m-preloader .pl-logo span:nth-child(2) { color: var(--pl-accent); animation-delay: .12s; }
+    #a3m-preloader .pl-logo span:nth-child(3) { color: var(--pl-gold);   animation-delay: .24s; }
+    #a3m-preloader .pl-sub {
+      font-family: 'Cairo', sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 8px;
+      opacity: 0; animation: pl-fade .5s .36s forwards;
+    }
+    #a3m-preloader .pl-bar {
+      position: relative; width: 140px; height: 3px; border-radius: 3px; overflow: hidden;
+      background: color-mix(in srgb, var(--pl-txt) 12%, transparent); margin-top: 6px;
+    }
+    #a3m-preloader .pl-bar span {
+      position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 3px;
+      background: linear-gradient(90deg, var(--pl-accent), var(--pl-gold));
+      animation: pl-slide 1.1s ease-in-out infinite;
+    }
+    #a3m-preloader .pl-text {
+      font-family: 'Cairo', sans-serif; font-size: 13px; opacity: .6; min-height: 1.5em;
+    }
+    @keyframes pl-in    { to { opacity: 1; transform: none; } }
+    @keyframes pl-fade  { to { opacity: .7; } }
+    @keyframes pl-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+    @media (prefers-reduced-motion: reduce) {
+      #a3m-preloader .pl-logo span, #a3m-preloader .pl-sub { animation: none; opacity: 1; transform: none; }
+      #a3m-preloader .pl-bar span { animation: none; width: 100%; }
+    }
+  </style>
+
 </head>
 <body class="blue-dark">
+
+<!-- ══════════════════════════════════════════════════════════
+     PRELOADER — يغطي الصفحة حتى تجهز البيانات والخطوط،
+     باش الزبون ما يشوفش الصفحة وهي تتركّب (ترجمة/ثيم/منتجات).
+     يختفي عند: a3m-data-ready + الخطوط (حد أدنى 0.6 ثانية)
+     أو بعد 4 ثواني مهما صار (ما يحبسش الزبون أبداً).
+══════════════════════════════════════════════════════════ -->
+<div id="a3m-preloader" role="status" aria-live="polite">
+  <div class="pl-logo" aria-hidden="true"><span>A</span><span>3</span><span>M</span></div>
+  <div class="pl-sub" aria-hidden="true">PRINT</div>
+  <div class="pl-bar" aria-hidden="true"><span></span></div>
+  <div class="pl-text" id="a3m-preloader-text"></div>
+</div>
+<script>
+(function () {
+  var el = document.getElementById("a3m-preloader");
+  if (!el) return;
+  var root = document.documentElement;
+  root.setAttribute("data-loading", "");
+
+  var lang = "ar";
+  try { lang = localStorage.getItem("a3m_lang") || "ar"; } catch (e) {}
+  var TXT = { ar: "جاري التحميل…", en: "Loading…", fr: "Chargement…" };
+  document.getElementById("a3m-preloader-text").textContent = TXT[lang] || TXT.ar;
+
+  var START = Date.now(), MIN_MS = 600, MAX_MS = 4000, done = false;
+
+  function hide() {
+    if (done) return;
+    done = true;
+    var wait = Math.max(0, MIN_MS - (Date.now() - START));
+    setTimeout(function () {
+      // مهلة قصيرة باش الترجمة ورسم المنتجات (اللي يصيروا بعد a3m-data-ready) يكملوا قبل ما نكشفو الصفحة.
+      // (ماشي requestAnimationFrame: يتوقف في التبويبات المخفية)
+      setTimeout(function () {
+        el.classList.add("pl-hide");
+        root.removeAttribute("data-loading");
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 500);
+      }, 60);
+    }, wait);
+  }
+
+  var fontsReady = document.fonts && document.fonts.ready
+    ? document.fonts.ready.catch(function () {})
+    : Promise.resolve();
+
+  window.addEventListener("a3m-data-ready", function () {
+    // الخطوط تُنتظر 1.5 ثانية كحد أقصى (نت ضعيف) — بعدها نكشف الصفحة بالخط الاحتياطي
+    Promise.race([fontsReady, new Promise(function (r) { setTimeout(r, 1500); })]).then(hide);
+  }, { once: true });
+
+  setTimeout(hide, MAX_MS);   // صمام أمان: لو فشل تحميل البيانات
+  window.A3MHidePreloader = hide;
+})();
+</script>
+
 
 <!-- ══════════════════════════════════════════════════════════
      OVERLAYS
