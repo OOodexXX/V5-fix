@@ -84,6 +84,13 @@ function openProdModal(id) {
   s("modalOld",       p.old ? fmtPrice(p.old) : "");
   s("modalDisc",      p.old ? "-" + discPct(p.price, p.old) : ""); // ✅ FIX: كان disc()
   s("modalDesc",      info.desc || "");
+
+  // التقييم: فقط من بيانات حقيقية (products.json: rating + reviews)
+  const rating = Math.round(Number(p.rating) || 0);
+  const starsRow = document.getElementById("modalStarsRow");
+  if (starsRow) starsRow.style.display = rating > 0 ? "" : "none";
+  s("modalStars",   rating > 0 ? "★".repeat(rating) + "☆".repeat(5 - rating) : "");
+  s("modalReviews", p.reviews ? "(" + Number(p.reviews) + " تقييم)" : "");
   s("modalQty",       "1");
   s("modalAddBtn",    t.addToCart  || "Add to Cart");
   s("qtyLabelM",      t.qtyLabelM  || "QTY");

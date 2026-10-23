@@ -75,8 +75,12 @@ function renderProducts(cat) {
       ? "<span class='a3m-old'>" + fmtPrice(p.old) + "</span>"
       : "";
 
-    // Stars
-    let starsHtml = "★★★★★";
+    // Stars — ✅ تظهر فقط إذا المنتج عنده تقييم حقيقي في products.json (rating 1-5 + reviews)
+    //    كانت 5 نجوم ثابتة لكل منتج، وهذا يبان مزيف للزبون
+    const rating = Number(p.rating);
+    const starsHtml = rating > 0
+      ? "★".repeat(Math.round(rating)) + "☆".repeat(5 - Math.round(rating)) + (p.reviews ? " <span class='a3m-prod-rev'>(" + Number(p.reviews) + ")</span>" : "")
+      : "";
 
     return "<div class='product-card a3m-prod-card" + (onSale ? " on-sale" : "") + "'"
       + " onclick='openProdModal(" + p.id + ")'>"
@@ -94,7 +98,7 @@ function renderProducts(cat) {
       + "<div class='product-info a3m-prod-info'>"
         + "<div class='product-name a3m-prod-name'>" + info.n + "</div>"
         + (info.s ? "<div class='product-sub a3m-prod-sub'>" + info.s + "</div>" : "")
-        + "<div class='a3m-prod-stars'>" + starsHtml + "</div>"
+        + (starsHtml ? "<div class='a3m-prod-stars'>" + starsHtml + "</div>" : "")
         + "<div class='product-footer a3m-prod-footer'>"
           + "<div class='a3m-prod-prices'>"
             + oldHtml

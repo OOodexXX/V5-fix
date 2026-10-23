@@ -427,8 +427,6 @@
       </div>
       <div class="sidebar-sub" id="sub-community">
         <div class="sidebar-sub-item" onclick="openAccount()">🎨 <span class="sb-t" data-ar="تصاميمي" data-en="My Designs" data-fr="Mes Créations">My Designs</span></div>
-        <div class="sidebar-sub-item" onclick="openAccount()">⭐ <span class="sb-t" data-ar="المصممون المميزون" data-en="Top Designers" data-fr="Top Designers">Top Designers</span></div>
-        <div class="sidebar-sub-item" onclick="openAccount()">🏆 <span class="sb-t" data-ar="لوحة المتصدرين" data-en="Leaderboard" data-fr="Classement">Leaderboard</span></div>
       </div>
     </div>
 
@@ -940,7 +938,8 @@
 <!-- ══════════════════════════════════════════════════════════
      COMMUNITY SHOWCASE
 ══════════════════════════════════════════════════════════ -->
-<section class="showcase-section" id="communityShowcase">
+<!-- ✅ مخفي حتى توجد تصاميم حقيقية منشورة (renderCommunity يظهره). قسم فارغ بعدادات 0 ينقص من ثقة الزبون -->
+<section class="showcase-section" id="communityShowcase" style="display:none">
 
   <style>
     /* ── Community section ── */
@@ -1213,6 +1212,10 @@
     var grid = document.getElementById('communityGrid');
     if (!grid) return;
 
+    var section = document.getElementById('communityShowcase');
+    if (section) section.style.display = designs.length ? '' : 'none';
+    if (!designs.length) return;
+
     /* animate counters */
     var total = designs.length;
     var authors = new Set(designs.map(function (d) { return d.author || d.uid; })).size;
@@ -1300,9 +1303,9 @@
       <div class="prod-info-col">
         <div class="prod-page-title" id="modalTitle">Product</div>
         <div class="prod-page-sub"   id="modalSub"></div>
-        <div class="prod-stars-row">
-          <span class="prod-stars">★★★★★</span>
-          <span class="prod-review-count">(24 تقييم)</span>
+        <div class="prod-stars-row" id="modalStarsRow" style="display:none">
+          <span class="prod-stars" id="modalStars"></span>
+          <span class="prod-review-count" id="modalReviews"></span>
         </div>
         <div class="prod-price-box">
           <span class="prod-page-price" id="modalPrice">0 دج</span>
