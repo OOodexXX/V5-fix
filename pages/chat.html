@@ -41,7 +41,12 @@ body{font-family:'Cairo',sans-serif;background:#0b0f19;color:#f1f5f9;min-height:
 .s-printing{background:rgba(139,92,246,.15);color:#a78bfa;border:1px solid rgba(139,92,246,.3)}
 .s-shipped{background:rgba(34,197,94,.15);color:#22c55e;border:1px solid rgba(34,197,94,.3)}
 .s-delivered{background:rgba(34,197,94,.25);color:#4ade80;border:1px solid rgba(34,197,94,.4)}
-.s-cancelled{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.3)}
+.s-cancelled,.s-returned{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.3)}
+.s-pending_payment{background:rgba(245,158,11,.15);color:#f59e0b;border:1px solid rgba(245,158,11,.3)}
+.s-ready{background:rgba(20,184,166,.15);color:#2dd4bf;border:1px solid rgba(20,184,166,.3)}
+.chat-err{margin:.4rem 1rem 0;padding:.55rem .8rem;border-radius:9px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#fca5a5;font-size:12px;font-weight:700;display:none}
+.chat-err.show{display:block}
+.chat-err button{margin-inline-start:.5rem;background:none;border:1px solid rgba(252,165,165,.5);color:#fca5a5;border-radius:6px;padding:1px 8px;font:inherit;cursor:pointer}
 
 /* CCP REMINDER — يظهر فقط لو طريقة الدفع CCP */
 .ccp-reminder{margin:.5rem 1rem 0;background:rgba(201,168,76,.07);border:1px solid rgba(201,168,76,.25);border-radius:10px;padding:.75rem 1rem;font-size:12px;color:#c9a84c;font-weight:700;line-height:1.8;display:none;flex-shrink:0}
@@ -122,6 +127,9 @@ body{font-family:'Cairo',sans-serif;background:#0b0f19;color:#f1f5f9;min-height:
   </div>
 </div>
 
+<!-- رسالة خطأ (تحميل / إرسال) -->
+<div class="chat-err" id="chatErr" role="alert"></div>
+
 <!-- MAIN BODY -->
 <div class="chat-body" id="chatBody">
   <div class="page-state" id="loadingState">
@@ -130,45 +138,50 @@ body{font-family:'Cairo',sans-serif;background:#0b0f19;color:#f1f5f9;min-height:
   </div>
 </div>
 
-<!-- FIREBASE -->
+<!-- FIREBASE: الطلب والرسائل. المرفقات داخل Firestore (الخطة المجانية ما فيها Storage) -->
 <script type="module">
 import { initializeApp, getApps }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, doc, onSnapshot, collection, addDoc, query, orderBy, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { getStorage, ref as sRef, uploadBytesResumable, getDownloadURL }
-  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
-
 import { firebaseConfig as cfg } from "../scripts/services/firebase-config.js";
+import { uploadOrderFile, orderFileUrl, FILE_MAX } from "../scripts/services/order-files.js";
+
 const app = getApps().length ? getApps()[0] : initializeApp(cfg);
 const db  = getFirestore(app);
-const storage = getStorage(app);
 
 const params  = new URLSearchParams(window.location.search);
 const orderId = params.get('ref') || params.get('order');
 window._orderId = orderId;
+window._fileUrl = (fileId) => orderFileUrl(orderId, fileId);
+window._FILE_MAX = FILE_MAX;
 
 if (!orderId) {
   window._noOrder();
 } else {
   document.getElementById('hdrOrderId').textContent = orderId;
 
-  // Listen to order doc (live status updates)
+  // الطلب (الحالة تتحدّث مباشرة)
   onSnapshot(doc(db,'orders',orderId), snap => {
     if (!snap.exists()) { window._noOrder(); return; }
     window._renderOrder({ id:snap.id, ...snap.data() });
   }, err => {
+    console.warn('order listener:', err.code);
     if (err.code==='permission-denied') window._renderOrderFromLocal(orderId);
-    else window._noOrder();
+    else window._showChatError('load');
   });
 
-  // Listen to messages
+  // الرسائل
   const q = query(collection(db,'orders',orderId,'messages'), orderBy('createdAt','asc'));
   onSnapshot(q, snap => {
+    window._hideChatError();
     window._renderMsgs(snap.docs.map(d=>({id:d.id,...d.data()})));
+  }, err => {
+    console.warn('messages listener:', err.code);
+    window._showChatError('load');
   });
 
-  // Send text message
+  // رسالة نصية
   window._doSend = async text => {
     await addDoc(collection(db,'orders',orderId,'messages'),{
       text, role:'customer',
@@ -177,31 +190,52 @@ if (!orderId) {
     });
   };
 
-  // Send file / image message
-  window._doSendFile = (file, onProg) => new Promise((resolve, reject) => {
-    try {
-      const path = `chats/${orderId}/${Date.now()}_${file.name}`;
-      const task = uploadBytesResumable(sRef(storage, path), file);
-      task.on('state_changed',
-        s => onProg && onProg(Math.round(s.bytesTransferred/s.totalBytes*100)),
-        reject,
-        async () => {
-          const url = await getDownloadURL(task.snapshot.ref);
-          await addDoc(collection(db,'orders',orderId,'messages'),{
-            text: file.name, fileUrl: url,
-            fileType: file.type.startsWith('image/') ? 'image' : 'file',
-            role:'customer', createdAt: serverTimestamp(), read: false,
-          });
-          resolve();
-        }
-      );
-    } catch(e){ reject(e); }
-  });
+  // صورة أو ملف: يترفع داخل Firestore ثم رسالة فيها رقمه
+  window._doSendFile = async (file, onProg) => {
+    const f = await uploadOrderFile(orderId, file, { kind: 'chat' }, onProg);
+    await addDoc(collection(db,'orders',orderId,'messages'),{
+      text: f.name, fileId: f.id,
+      fileType: /^image\/(png|jpeg|webp|gif)$/.test(f.type) ? 'image' : 'file',
+      role:'customer', createdAt: serverTimestamp(), read: false,
+    });
+  };
 }
 </script>
 
 <script>
 var orderRendered = false;
+
+// كل حالات الطلب (نفس القائمة في scripts/admin/util.js STATUSES)
+var STATUS_TXT = {
+  pending:'جديد', pending_payment:'بانتظار الدفع', confirmed:'مؤكد', printing:'قيد الطباعة',
+  ready:'جاهز للشحن', shipped:'شُحن', delivered:'مُسلَّم', cancelled:'ملغي', returned:'مرتجع'
+};
+function statusTxt(s) { return STATUS_TXT[s] || STATUS_TXT.pending; }
+function statusCls(s) { return 's-' + (STATUS_TXT[s] ? s : 'pending'); }
+
+// ── رسالة خطأ ظاهرة بدل ما يفشل الشي بصمت ──
+var CHAT_ERR = {
+  load: '⚠️ تعذّر تحميل المحادثة. تأكد من الإنترنت.',
+  send: '⚠️ ما انرسلت رسالتك. تأكد من الإنترنت وحاول مرة ثانية.',
+  file: '⚠️ ما انرفع الملف. تأكد من الإنترنت وحاول مرة ثانية.',
+  big:  '⚠️ الملف أكبر من 5MB. صغّره أو أرسله على واتساب.'
+};
+window._showChatError = function(kind) {
+  var el = document.getElementById('chatErr');
+  if (!el) return;
+  el.textContent = CHAT_ERR[kind] || CHAT_ERR.load;
+  if (kind === 'load') {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = '↻ تحديث';
+    b.onclick = function() { location.reload(); };
+    el.appendChild(b);
+  }
+  el.classList.add('show');
+};
+window._hideChatError = function() {
+  var el = document.getElementById('chatErr');
+  if (el) el.classList.remove('show');
+};
 
 // ── No order found ──
 window._noOrder = function() {
@@ -247,8 +281,6 @@ window._renderOrder = function(order) {
     var c = order.customer || {};
     var p = order.pricing  || {};
     var pay = order.payment || {};
-    var sMap = {pending:'جديد',confirmed:'مؤكد',printing:'طباعة',shipped:'شُحن',delivered:'مُسلَّم',cancelled:'ملغي'};
-    var sLabel = sMap[order.status] || 'جديد';
 
     // CCP reminder
     var ccpHtml = pay.method==='ccp'
@@ -265,7 +297,7 @@ window._renderOrder = function(order) {
       +'</div>'
       +'<div style="text-align:left">'
         +'<div class="om-total">'+(p.total||0).toLocaleString()+' دج</div>'
-        +'<span class="sbadge s-'+(order.status||'pending')+'">'+sLabel+'</span>'
+        +'<span class="sbadge '+statusCls(order.status)+'">'+statusTxt(order.status)+'</span>'
       +'</div>'
     +'</div>';
 
@@ -299,10 +331,9 @@ window._renderOrder = function(order) {
   } else {
     // Update status badge live
     var badge = document.querySelector('.sbadge');
-    var sMap2 = {pending:'جديد',confirmed:'مؤكد',printing:'طباعة',shipped:'شُحن',delivered:'مُسلَّم',cancelled:'ملغي'};
     if (badge) {
-      badge.textContent = sMap2[order.status] || 'جديد';
-      badge.className   = 'sbadge s-'+(order.status||'pending');
+      badge.textContent = statusTxt(order.status);
+      badge.className   = 'sbadge ' + statusCls(order.status);
     }
     updateSteps(order.status);
   }
@@ -331,12 +362,15 @@ window._renderMsgs = function(msgs) {
     var role = isAdmin?'admin':isCust?'customer':'system';
     var who  = isAdmin ? 'فريق A3M' : isCust ? 'أنت' : '';
     var bubble;
-    if (m.fileUrl && m.fileType==='image') {
-      bubble = '<img class="msg-img-bubble" src="'+esc(surl(m.fileUrl))+'" loading="lazy" data-full="'+esc(surl(m.fileUrl))+'" onclick="window.open(this.dataset.full,\'_blank\',\'noopener\')" alt="صورة">';
-    } else if (m.fileUrl) {
+    // fileId: ملف محفوظ داخل الطلب في Firestore (يتحمّل بعد الرسم). fileUrl: رسائل قديمة برابط
+    var fid = m.fileId ? ' data-fid="'+esc(m.fileId)+'"' : '';
+    var src = m.fileId ? '' : surl(m.fileUrl);
+    if ((m.fileId || m.fileUrl) && m.fileType==='image') {
+      bubble = '<img class="msg-img-bubble"'+fid+(src ? ' src="'+esc(src)+'" data-full="'+esc(src)+'"' : '')+' loading="lazy" onclick="if(this.dataset.full)window.open(this.dataset.full,\'_blank\',\'noopener\')" alt="صورة">';
+    } else if (m.fileId || m.fileUrl) {
       var ext=(m.text||'').split('.').pop().toUpperCase();
       var ico={'PDF':'📄','AI':'🎨','PSD':'🖼️','SVG':'✏️','ZIP':'🗜️','RAR':'🗜️','EPS':'🎨'}[ext]||'📎';
-      bubble='<a class="msg-file-bubble" href="'+esc(surl(m.fileUrl))+'" target="_blank" rel="noopener" download>'
+      bubble='<a class="msg-file-bubble"'+fid+' href="'+esc(src || '#')+'" target="_blank" rel="noopener" download="'+esc(m.text||'file')+'">'
         +'<span>'+ico+'</span>'
         +'<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(m.text||'ملف')+'</span>'
         +'<span style="opacity:.6;font-size:10px">⬇️</span></a>';
@@ -348,6 +382,19 @@ window._renderMsgs = function(msgs) {
       +(t ? '<div class="msg-meta">'+who+(who&&t?' · ':'')+t+'</div>' : '')
     +'</div>';
   }).join('');
+
+  // الملفات المحفوظة داخل Firestore: نحمّلها ونحط رابطها (مخزّنة مؤقتاً، فإعادة الرسم سريعة)
+  container.querySelectorAll('[data-fid]').forEach(function(el) {
+    if (typeof window._fileUrl !== 'function') return;
+    window._fileUrl(el.dataset.fid).then(function(r) {
+      if (el.tagName === 'IMG') { el.src = r.url; el.dataset.full = r.url; }
+      else { el.href = r.url; el.download = r.name || 'file'; }
+    }).catch(function(e) {
+      console.warn('file load:', e && (e.code || e.message));
+      el.title = 'تعذّر تحميل الملف';
+      el.style.opacity = '.5';
+    });
+  });
 
   // Always scroll to bottom after render
   setTimeout(function(){ container.scrollTop = container.scrollHeight; }, 50);
@@ -368,8 +415,12 @@ async function sendMsg() {
   if (!window._doSend) { alert('⚠️ جاري التحميل... حاول بعد ثانية'); return; }
   inp.value = ''; autoResize(inp);
   if (btn) btn.disabled = true;
-  try { await window._doSend(txt); }
-  catch(e){ inp.value = txt; autoResize(inp); }
+  try { await window._doSend(txt); window._hideChatError(); }
+  catch(e){
+    console.warn('send failed:', e && (e.code || e.message));
+    inp.value = txt; autoResize(inp);   // نرجّع النص عشان ما يضيع
+    window._showChatError('send');
+  }
   finally { if (btn) btn.disabled = false; inp.focus(); }
 }
 window.sendMsg = sendMsg;
@@ -378,6 +429,13 @@ window.sendMsg = sendMsg;
 function onFileChosen(input) {
   var file = input.files && input.files[0];
   if (!file) return;
+  // الملفات تنحفظ داخل Firestore (الخطة المجانية ما فيها Storage): الحد 5MB
+  if (file.size > (window._FILE_MAX || 5 * 1024 * 1024)) {
+    input.value = '';
+    window._showChatError('big');
+    return;
+  }
+  window._hideChatError();
   _pendingFile = file;
   var bar  = document.getElementById('filePrevBar');
   var name = document.getElementById('fpbName');
@@ -416,12 +474,10 @@ async function _sendPendingFile() {
   if (prog) prog.classList.add('show');
   try {
     await window._doSendFile(file, function(pct){ if(fill) fill.style.width=pct+'%'; });
+    window._hideChatError();
   } catch(e) {
-    if (String(e.message||e).toLowerCase().includes('cors')) {
-      alert('❌ خطأ CORS\n\nلا يمكن رفع الملف عبر file://\n\nالحل: افتح الملف بـ Live Server في VS Code.');
-    } else {
-      alert('❌ فشل رفع الملف:\n'+(e.message||e));
-    }
+    console.warn('file send failed:', e && (e.code || e.message));
+    window._showChatError('file');
   } finally {
     if (btn) btn.disabled=false;
     if (prog) prog.classList.remove('show');
@@ -431,8 +487,9 @@ async function _sendPendingFile() {
 
 // ── Update step indicators ──
 function updateSteps(status) {
-  var map = {pending:1, confirmed:2, printing:3, shipped:4, delivered:5};
-  var cur = map[status] || 1;
+  // ملغي / مرتجع: ما فيه خطوة شغّالة (الحالة الحمرا تبيّن الوضع)
+  var map = {pending:1, pending_payment:1, confirmed:2, printing:3, ready:4, shipped:4, delivered:6, cancelled:0, returned:0};
+  var cur = status in map ? map[status] : 1;
   for (var i=1; i<=5; i++) {
     var ss = document.getElementById('ss'+i);
     var sl = document.getElementById('sl'+i);

@@ -13,7 +13,7 @@ const QUICK_REPLIES = [
   tr("طلبك انشحن 🚚 وبيوصلك خلال أيام."),
   tr("ممكن ترسل التصميم بجودة أعلى (PNG أو PDF)؟"),
 ];
-const MAX_FILE = 10 * 1024 * 1024; // نفس حد storage.rules للشات
+const MAX_FILE = data.ORDER_FILE_MAX; // 5MB: الملفات داخل Firestore (نفس الحد في firestore.rules)
 
 let unsub = null;
 let watchingId = null;
@@ -35,7 +35,7 @@ export function initChat() {
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
-    if (f.size > MAX_FILE) { toast(tr("الملف كبير"), tr("الحد 10MB للمحادثة"), true); return; }
+    if (f.size > MAX_FILE) { toast(tr("الملف كبير"), tr("الحد 5MB للمحادثة"), true); return; }
     if (/\.svg$/i.test(f.name) || f.type === "image/svg+xml") { toast(tr("ملفات SVG ممنوعة"), tr("لأسباب أمنية، أرسلها PDF أو PNG"), true); return; }
     pendingFile = f;
     $("pendingFileName").textContent = f.name;
@@ -77,14 +77,19 @@ function renderMsgs(msgs) {
   const box = $("msgs");
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   if (!msgs.length) { clear(box, h("div", { class: "empty" }, tr("💬 ما فيه رسائل. ابدأ المحادثة مع الزبون."))); return; }
+  const orderId = watchingId;
   clear(box, msgs.map((m) => {
     const isAdmin = m.role === "admin";
-    const url = safeUrl(m.fileUrl);
+    const url = safeUrl(m.fileUrl);          // رسائل قديمة (Storage)
+    const fid = m.fileId ? String(m.fileId) : ""; // الجديدة: الملف داخل الطلب في Firestore
     let content;
-    if (url && m.fileType === "image") {
-      content = h("a", { href: url, target: "_blank", rel: "noopener" }, h("img", { src: url, alt: m.text || tr("صورة"), loading: "lazy" }));
-    } else if (url) {
-      content = h("a", { href: url, target: "_blank", rel: "noopener", download: m.text || "file" }, "📎 ", m.text || tr("ملف"), " ⬇️");
+    if ((url || fid) && m.fileType === "image") {
+      const img = h("img", { src: url || "", alt: m.text || tr("صورة"), loading: "lazy" });
+      content = h("a", { href: url || "#", target: "_blank", rel: "noopener" }, img);
+      if (fid) linkFile(orderId, fid, content, img);
+    } else if (url || fid) {
+      content = h("a", { href: url || "#", target: "_blank", rel: "noopener", download: m.text || "file" }, "📎 ", m.text || tr("ملف"), " ⬇️");
+      if (fid) linkFile(orderId, fid, content, null);
     } else {
       content = m.text || "";
     }
@@ -93,6 +98,18 @@ function renderMsgs(msgs) {
       h("div", { class: "meta" }, isAdmin ? tr("أنت") : tr("الزبون"), " · ", fmtTime(toDate(m.createdAt)) || tr("يرسل…")));
   }));
   if (nearBottom || msgs[msgs.length - 1]?.role === "admin") box.scrollTop = box.scrollHeight;
+}
+
+// يحمّل الملف من Firestore ويحط رابطه (blob) على الرابط والصورة
+function linkFile(orderId, fileId, a, img) {
+  data.orderFileLink(orderId, fileId).then((r) => {
+    a.href = r.url;
+    if (!img) a.download = r.name || "file";
+    if (img) img.src = r.url;
+  }).catch((e) => {
+    a.title = tr("ما قدرت أحمّل الملف: ") + errMsg(e);
+    a.style.opacity = ".5";
+  });
 }
 
 async function send() {

@@ -12,7 +12,8 @@ import {
   getFirestore, collection, doc, onSnapshot, updateDoc, addDoc, deleteDoc, setDoc,
   query, orderBy, limit, serverTimestamp, arrayUnion, arrayRemove, Timestamp, getDoc, getDocs, Bytes, writeBatch, increment,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { getStorage, ref as sRef, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+// الخطة المجانية ما فيها Storage: ملفات الطلب داخل Firestore (services/order-files.js)
+import { uploadOrderFile, orderFileUrl, FILE_MAX as ORDER_FILE_MAX } from "../services/order-files.js";
 import * as cfg from "../services/firebase-config.js";
 import { tr } from "./i18n.js";
 const { firebaseConfig } = cfg;
@@ -20,7 +21,6 @@ const { firebaseConfig } = cfg;
 const app     = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const auth    = getAuth(app);
 const db      = getFirestore(app);
-const storage = getStorage(app);
 
 // ───── الصلاحيات ─────
 // المالك الأول: admin == true (من tools/set-admin-claim.js).
@@ -89,8 +89,39 @@ export function setArchived(orderId, archived) {
   });
 }
 
-// الحذف النهائي: من الأرشيف بس، وبعد تأكيد.
-export const deleteOrderForever = (orderId) => deleteDoc(doc(db, "orders", orderId));
+// حذف مجموعة مستندات على دفعات (Firestore: 500 عملية كحد أقصى في الدفعة)
+async function deleteRefs(refs) {
+  for (let i = 0; i < refs.length; i += 400) {
+    const batch = writeBatch(db);
+    refs.slice(i, i + 400).forEach((r) => batch.delete(r));
+    await batch.commit();
+  }
+}
+// مستندات مجموعة فرعية مع أجزائها (files/{id}/parts، proofs/{id}/parts): الأجزاء أولاً ثم الوصف
+async function refsWithParts(orderId, sub) {
+  const snap = await getDocs(collection(db, "orders", orderId, sub));
+  const refs = [];
+  for (const d of snap.docs) {
+    const parts = await getDocs(collection(db, "orders", orderId, sub, d.id, "parts"));
+    parts.docs.forEach((p) => refs.push(p.ref));
+    refs.push(d.ref);
+  }
+  return refs;
+}
+
+/** يحذف ملفات الطلب (ملف الزبون، ملفات الطباعة، مرفقات الشات). المساحة المجانية 1GB للمشروع كله */
+export async function deleteOrderFiles(orderId) {
+  await deleteRefs(await refsWithParts(orderId, "files"));
+}
+
+// الحذف النهائي: من الأرشيف بس، وبعد تأكيد. نحذف ملفاته ورسائله أول (Firestore ما يحذفها مع الطلب)
+export async function deleteOrderForever(orderId) {
+  const refs = [...await refsWithParts(orderId, "files"), ...await refsWithParts(orderId, "proofs")];
+  const msgs = await getDocs(collection(db, "orders", orderId, "messages"));
+  msgs.docs.forEach((d) => refs.push(d.ref));
+  await deleteRefs(refs);
+  await deleteDoc(doc(db, "orders", orderId));
+}
 
 export const markOrderRead = (orderId) =>
   updateDoc(doc(db, "orders", orderId), { adminUnread: 0 }).catch(() => {});
@@ -106,24 +137,20 @@ export const sendMessage = (orderId, text) =>
     text, role: "admin", createdAt: serverTimestamp(), read: true,
   });
 
-export function sendFile(orderId, file, onProgress) {
-  return new Promise((resolve, reject) => {
-    const safeName = file.name.replace(/[^\w.\-]+/g, "_").slice(-80);
-    const task = uploadBytesResumable(sRef(storage, `chats/${orderId}/${Date.now()}_${safeName}`), file);
-    task.on("state_changed",
-      (s) => onProgress && onProgress(Math.round((s.bytesTransferred / s.totalBytes) * 100)),
-      reject,
-      async () => {
-        try {
-          const url = await getDownloadURL(task.snapshot.ref);
-          await addDoc(collection(db, "orders", orderId, "messages"), {
-            text: file.name, fileUrl: url,
-            fileType: file.type.startsWith("image/") ? "image" : "file",
-            role: "admin", createdAt: serverTimestamp(), read: true,
-          });
-          resolve();
-        } catch (e) { reject(e); }
-      });
+// ───── ملفات الطلب: orders/{id}/files (ملف الزبون، ملفات الطباعة من المصمم، مرفقات الشات) ─────
+export { ORDER_FILE_MAX };
+export const orderFileLink = (orderId, fileId) => orderFileUrl(orderId, fileId);
+export function watchOrderFiles(orderId, onData, onError) {
+  const q = query(collection(db, "orders", orderId, "files"), orderBy("at", "asc"));
+  return onSnapshot(q, (snap) => onData(snap.docs.map((d) => ({ ...d.data(), id: d.id }))), onError);
+}
+
+export async function sendFile(orderId, file, onProgress) {
+  const f = await uploadOrderFile(orderId, file, { kind: "chat", by: currentEmail().toLowerCase() }, onProgress);
+  await addDoc(collection(db, "orders", orderId, "messages"), {
+    text: f.name, fileId: f.id,
+    fileType: /^image\/(png|jpeg|webp|gif)$/.test(f.type) ? "image" : "file",
+    role: "admin", createdAt: serverTimestamp(), read: true,
   });
 }
 
@@ -315,9 +342,11 @@ export function addPayment(orderId, current, { amount, method = "", note = "", a
     amount: Math.round(Number(amount) * 100) / 100, method: String(method).slice(0, 30), note: String(note).slice(0, 200),
     at: at ? Timestamp.fromDate(at) : Timestamp.now(), by: currentEmail().toLowerCase(),
   };
-  return updateDoc(doc(db, "orders", orderId), { payments: [...(current || []), entry], updatedAt: serverTimestamp() });
+  // arrayUnion: الدفعة تنضاف للسجل على السيرفر، فما تمسح دفعة سجّلها أحد ثاني في نفس اللحظة.
+  // firestore.rules: غير المالك يقدر يضيف بس (ما يعدّل ولا يحذف).
+  return updateDoc(doc(db, "orders", orderId), { payments: arrayUnion(entry), updatedAt: serverTimestamp() });
 }
-/** يكتب سجل الدفعات كامل (للحذف، أو [] عشان نبدأ سجل لطلب قديم) */
+/** يكتب سجل الدفعات كامل: الحذف للمالك بس، و [] لبدء سجل لطلب قديم */
 export const setPayments = (orderId, payments) =>
   updateDoc(doc(db, "orders", orderId), { payments, updatedAt: serverTimestamp() });
 

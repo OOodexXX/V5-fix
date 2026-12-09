@@ -5,12 +5,11 @@
 
 import { fmtPrice, discPct } from "../utils/formatters.js";
 import { showToast, esc }      from "../utils/helpers.js";
-import { DISCOUNT_CODES }     from "../utils/constants.js";
+// أكواد الخصم من Firestore (ما فيه أكواد داخل الكود) + نفس معادلة المجموع في صفحة الدفع والقواعد
+import { checkDiscountCode, calcTotals } from "../services/discounts.js";
 
 // ── State ─────────────────────────────────────────────────────
 const CART_KEY       = "a3m_cart";
-const BULK_THRESHOLD = 5000;
-const BULK_RATE      = 0.20;
 
 let cart                = JSON.parse(localStorage.getItem(CART_KEY)) || [];
 let currentModalProduct = null;
@@ -284,32 +283,49 @@ function checkout() {
 
 // ── Discount ──────────────────────────────────────────────────
 
-function applyDiscount() {
+const DISC_TXT = {
+  ok:    { ar: "✦ خصم {0}% مطبّق", en: "✦ {0}% off applied", fr: "✦ Remise de {0}% appliquée" },
+  bad:   { ar: "✕ كود غير صالح", en: "✕ Invalid code", fr: "✕ Code invalide" },
+  check: { ar: "… جاري التحقق", en: "… Checking", fr: "… Vérification" },
+  net:   { ar: "⚠️ تعذّر التحقق، حاول لاحقاً", en: "⚠️ Couldn't check the code, try later", fr: "⚠️ Vérification impossible, réessayez" },
+};
+const discTxt = (k, v) => {
+  const l = document.documentElement.lang;
+  return (DISC_TXT[k][l] || DISC_TXT[k].ar).replace("{0}", v);
+};
+
+async function applyDiscount() {
   const inp = document.getElementById("discountInput");
   const msg = document.getElementById("discountMsg");
   if (!inp || !msg) return;
   const code = inp.value.trim().toUpperCase();
-  const dc   = window.DISCOUNT_CODES?.[code] || DISCOUNT_CODES?.[code];
-  if (dc) {
-    activeDiscount = dc;
-    try { sessionStorage.setItem("a3m_disc_code", code); } catch (e) {}
-    msg.innerHTML  = `<span class="discount-badge">✦ ${dc.pct}% off applied!</span>`;
+  if (!code) return;
+  msg.innerHTML = `<span class="discount-badge">${discTxt("check")}</span>`;
+  let r;
+  try { r = await checkDiscountCode(code); }
+  catch (e) {
+    console.warn("discount check:", e?.code || e);
+    msg.innerHTML = `<span class="discount-badge error">${discTxt("net")}</span>`;
+    return;
+  }
+  if (r.valid) {
+    activeDiscount = { pct: r.pct, code: r.code };
+    try { sessionStorage.setItem("a3m_disc_code", r.code); } catch (e) {}
+    msg.innerHTML  = `<span class="discount-badge">${discTxt("ok", r.pct)}</span>`;
     refreshCartTotal();
-    showToast(`Discount ${code}: -${dc.pct}% ✦`);
+    showToast(`${r.code}: -${r.pct}% ✦`);
   } else {
     activeDiscount = null;
     try { sessionStorage.removeItem("a3m_disc_code"); } catch (e) {}
-    msg.innerHTML  = `<span class="discount-badge error">✕ Invalid code</span>`;
+    msg.innerHTML  = `<span class="discount-badge error">${discTxt("bad")}</span>`;
     refreshCartTotal();
   }
 }
 
 function refreshCartTotal() {
   if (!cart.length) return;
-  const raw   = cart.reduce((s, i) => s + i.price * i.qty, 0);
-  const bulk  = raw >= BULK_THRESHOLD ? Math.round(raw * BULK_RATE) : 0;
-  const after = raw - bulk;
-  const final = activeDiscount ? Math.round(after * (1 - activeDiscount.pct / 100)) : after;
+  const t     = calcTotals(cart, activeDiscount ? activeDiscount.pct : 0);
+  const raw   = t.sub, bulk = t.bulk, final = t.tot;
   const el    = document.getElementById("cartTotalVal");
   if (!el) return;
   if (activeDiscount || bulk > 0) {

@@ -2166,6 +2166,63 @@
     if (hasContent()) confirmDlg("فتح تصميم محفوظ؟", "التصميم الحالي راح يتبدّل. إذا تبيه احفظه أول.", "افتح", go); else go();
   }
   function hasContent() { return Object.keys(D.faces).some(function (f) { return D.faces[f].els.length; }); }
+
+  // ── ملفات الطلب: ملف طباعة لكل وجه + مشروع التصميم ──
+  // تنحفظ على الجهاز (IndexedDB) وصفحة الدفع ترفعها مع الطلب داخل Firestore
+  // (pages/checkout.html → _readDesignFiles). المفاتيح:
+  //   print:<itemId>:<face> = { blob, dpi }    src:<itemId> = مشروع التصميم
+  // حد الملف 5MB (الملفات داخل Firestore): لو ملف 300 DPI أكبر نصغّره لـ 200 ثم 150 ثم 100.
+  var ORDER_FILE_MAX = 5 * 1024 * 1024;
+  function canvasBlob(c) { return new Promise(function (res) { try { c.toBlob(function (b) { res(b); }, "image/png"); } catch (e) { res(null); } }); }
+  function scaledCanvas(src, k) {
+    var c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(src.width * k)); c.height = Math.max(1, Math.round(src.height * k));
+    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+  function printBlob(faceId) {
+    // نرسم مرة وحدة بأعلى دقة يتحمّلها الجهاز (الجوال أحياناً ما يرسم لوحة كبيرة)،
+    // والدقة الأقل تصغير من نفس الرسمة لين يصير الملف ≤ 5MB
+    var dpis = [300, 200, 150, 100], big = null, start = 0;
+    for (; start < dpis.length; start++) {
+      try { big = printCanvas(faceId, dpis[start]); break; } catch (e) { big = null; }
+    }
+    if (!big) return Promise.resolve(null);
+    var list = dpis.slice(start), baseDpi = list[0];
+    function next(i) {
+      if (i >= list.length) { big.width = big.height = 0; return Promise.resolve(null); }
+      var c;
+      try { c = list[i] === baseDpi ? big : scaledCanvas(big, list[i] / baseDpi); }
+      catch (e) { return next(i + 1); }
+      return canvasBlob(c).then(function (b) {
+        if (c !== big) c.width = c.height = 0;
+        if (b && b.size <= ORDER_FILE_MAX) { big.width = big.height = 0; return { blob: b, dpi: list[i] }; }
+        return next(i + 1);
+      });
+    }
+    return next(0);
+  }
+  function storeOrderFiles(itemId, pack) {
+    var faces = P().faces.filter(function (f) { return FD(f.id).els.length || FD(f.id).bg; });
+    var jobs = faces.map(function (f) {
+      return printBlob(f.id).then(function (r) { if (r) return kvSet("print:" + itemId + ":" + f.id, r); });
+    });
+    jobs.push(kvSet("src:" + itemId, pack));
+    return Promise.all(jobs).catch(function (e) { console.warn("order files:", e); });
+  }
+  // نمسح ملفات منتجات انشالت من السلة (تاخذ مساحة على الجهاز)
+  function pruneOrderFiles() {
+    var inCart = {};
+    try { (JSON.parse(localStorage.getItem("a3m_cart") || "[]") || []).forEach(function (i) { inCart[String(i.id)] = 1; }); } catch (e) {}
+    kvKeys().then(function (keys) {
+      (keys || []).forEach(function (k) {
+        k = String(k);
+        var m = /^(?:print:(.+):[^:]+|src:(.+))$/.exec(k);
+        if (m && !inCart[m[1] || m[2]]) kvDel(k).catch(function () {});
+      });
+    }).catch(function () {});
+  }
+
   function addToCart() {
     if (!hasContent()) { toast("⚠️ التصميم فارغ — أضف نص أو صورة أولاً", "error"); return Promise.resolve(false); }
     var q = qualityReport();
@@ -2189,7 +2246,8 @@
         if (Array.isArray(window.cart)) window.cart.push(item);
         if (typeof window.updateCart === "function") { try { window.updateCart(); } catch (e) {} }
         toast("🛒 تمت الإضافة للسلة — " + fmtDzd(pr.total), "ok");
-        resolve(true);
+        // ملف الطباعة ومشروع التصميم لهذا المنتج (صفحة الدفع ترفعها مع الطلب)
+        storeOrderFiles(item.id, pack).then(function () { resolve(true); });
       };
       if (q.level === "bad") confirmDlg("في مشاكل بالطباعة", q.issues.filter(function (i) { return i.level === "bad"; }).map(function (i) { return "• " + esc(i.msg); }).slice(0, 4).join("<br/>") + "<br/><br/>تقدر تكمل، بس النتيجة ممكن ما تكون مثل المتوقع.", "أكمل على أي حال", go, function () { resolve(false); });
       else go();
@@ -2402,6 +2460,7 @@
     setTheme(UI.theme);
     UI.open = true; dm.classList.add("open"); dm.setAttribute("aria-hidden", "false");
     document.body.classList.add("designer-open");
+    pruneOrderFiles();
     var startFresh = function () {
       D.faces = {}; D.designId = null; D.name = "مشروعي الجديد"; D.faceId = "front";
       setProduct(prod || "mug", sub);

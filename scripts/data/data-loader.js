@@ -8,21 +8,61 @@
 const IN_PAGES = window.location.pathname.includes("/pages/");
 const DATA_BASE = IN_PAGES ? "../scripts/data/" : "scripts/data/";
 
-async function fetchJSON(filename) {
-  const res = await fetch(DATA_BASE + filename);
-  if (!res.ok) throw new Error(`Failed to load ${filename}: ${res.status}`);
-  return res.json();
+// نحاول 3 مرات (شبكة الجوال تنقطع أحياناً) قبل ما نستسلم
+async function fetchJSON(filename, tries = 3) {
+  for (let i = 0; ; i++) {
+    try {
+      const res = await fetch(DATA_BASE + filename, i ? { cache: "no-store" } : undefined);
+      if (!res.ok) throw new Error(`Failed to load ${filename}: ${res.status}`);
+      return await res.json();
+    } catch (e) {
+      if (i >= tries - 1) throw e;
+      await new Promise((r) => setTimeout(r, 800 * (i + 1)));
+    }
+  }
+}
+
+// لو المنتجات ما تحمّلت: شريط ظاهر فيه زر إعادة المحاولة، بدل صفحة فاضية بدون سبب
+function showLoadError() {
+  if (document.getElementById("a3m-load-error")) return;
+  const lang = (localStorage.getItem("a3m_lang") || document.documentElement.lang || "ar").slice(0, 2);
+  const TXT = {
+    ar: ["تعذّر تحميل المنتجات. تأكد من الإنترنت.", "↻ إعادة المحاولة"],
+    en: ["Couldn't load the products. Check your connection.", "↻ Try again"],
+    fr: ["Impossible de charger les produits. Vérifiez votre connexion.", "↻ Réessayer"],
+  };
+  const [msg, label] = TXT[lang] || TXT.ar;
+  const bar = document.createElement("div");
+  bar.id = "a3m-load-error";
+  bar.setAttribute("role", "alert");
+  bar.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:2147483000;display:flex;gap:.75rem;align-items:center;justify-content:center;flex-wrap:wrap;padding:.7rem 1rem;background:#7f1d1d;color:#fff;font:700 14px/1.5 Cairo,system-ui,sans-serif;text-align:center";
+  const text = document.createElement("span");
+  text.textContent = msg;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.textContent = label;
+  btn.style.cssText = "font:inherit;cursor:pointer;border:1px solid rgba(255,255,255,.6);background:transparent;color:#fff;border-radius:8px;padding:.2rem .8rem";
+  btn.onclick = () => location.reload();
+  bar.append(text, btn);
+  (document.body || document.documentElement).appendChild(bar);
 }
 
 async function loadAllData() {
+  let products, translations, badges, papers, prints;
   try {
-    const [products, translations, badges, papers, prints] = await Promise.all([
+    [products, translations, badges, papers, prints] = await Promise.all([
       fetchJSON("products.json"),
       fetchJSON("translations.json"),
       fetchJSON("badges.json"),
       fetchJSON("papers.json"),
       fetchJSON("prints.json"),
     ]);
+  } catch (err) {
+    console.error("✕ A3M data load error:", err);
+    showLoadError();
+    return;
+  }
+  try {
 
     // ── PD: مصفوفة المنتجات ──────────────────────────────────
     window.PD = products;
@@ -81,7 +121,7 @@ async function loadAllData() {
     }
 
   } catch (err) {
-    console.error("✕ A3M data load error:", err);
+    console.error("✕ A3M data setup error:", err);
   }
 }
 

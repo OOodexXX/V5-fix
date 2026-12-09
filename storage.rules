@@ -1,7 +1,9 @@
 rules_version = '2';
 // ============================================================
 // A3M Print – Storage Rules
-// - رفع ملفات الطلب/الشات مسموح للزبون (حجم ونوع محدودان، بدون SVG)
+// ⚠️ الموقع ما عاد يستعمل Storage (الخطة المجانية Spark ما فيها Storage من 2026):
+//    ملفات الطلبات والشات صارت داخل Firestore (scripts/services/order-files.js).
+//    فرفع الزبائن هنا مقفول، والمسارات القديمة تبقى للقراءة بس (لو انتقلت لخطة Blaze).
 // - get مسموح (لازم لـ getDownloadURL) لكن list مرفوض: يلزم معرفة المسار كاملاً
 // - الحذف والتعديل للأدمن فقط
 // - team/: ملفات دردشة الفريق، للفريق بس (يقرأ رتبة العامل من Firestore: staff/{الإيميل})
@@ -34,19 +36,16 @@ service firebase.storage {
           && !request.resource.contentType.matches('text/html|image/svg.*|application/(x-)?javascript');
     }
 
+    // طلبات قديمة: قراءة بس (الرفع الجديد داخل Firestore)
     match /order-designs/{orderId}/{file} {
       allow get:    if true;
-      allow create: if orderId.matches('^A3M-[A-Z0-9-]{6,40}$')
-                    && request.resource.size < 25 * 1024 * 1024
-                    && okType(file);
+      allow create: if false;
       allow update, delete: if isAdmin();
     }
 
     match /chats/{orderId}/{file} {
       allow get:    if true;
-      allow create: if orderId.matches('^A3M-[A-Z0-9-]{6,40}$')
-                    && request.resource.size < 10 * 1024 * 1024
-                    && okType(file);
+      allow create: if false;
       allow update, delete: if isAdmin();
     }
 

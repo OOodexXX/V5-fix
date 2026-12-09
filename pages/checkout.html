@@ -213,6 +213,25 @@ textarea.ck-input { resize: vertical; min-height: 82px; }
 #ck-feedback.success{ background: rgba(22,163,74,.1);  border: 1px solid rgba(22,163,74,.3);  color: #4ade80; }
 #ck-feedback.loading{ background: rgba(37,99,235,.1);  border: 1px solid rgba(37,99,235,.3);  color: #60a5fa; }
 
+/* ── ملفات ما ترفعت: إعادة المحاولة أو المتابعة ── */
+.ck-retry {
+  display: none; border-radius: 12px; padding: 1rem 1.1rem; margin-bottom: 1rem;
+  /* ألوان ثابتة تنقرأ في الوضع الفاتح والداكن */
+  background: #fffbeb; border: 1px solid #f59e0b; color: #92400e;
+  font-size: 13px; font-weight: 700; line-height: 1.8;
+}
+.ck-retry.show { display: block; }
+.ck-retry ul { margin: .35rem 1.2rem .6rem; color: #78350f; font-weight: 600; }
+.ck-retry-btns { display: flex; gap: .5rem; flex-wrap: wrap; }
+.ck-retry-btns button {
+  font-family: inherit; font-weight: 800; font-size: 13px; cursor: pointer;
+  border-radius: 9px; padding: .5rem 1rem; border: 1px solid #d97706;
+  background: #f59e0b; color: #1f2937;
+}
+.ck-retry-btns button.sec { background: #fff; color: #374151; border-color: #d1d5db; }
+.ck-retry-btns button:disabled { opacity: .5; cursor: wait; }
+.ck-dzd-note { font-size: 11px; color: rgba(148,163,184,.6); margin-top: .45rem; font-weight: 600; text-align: center; }
+
 /* ── SUBMIT BUTTON ── */
 .ck-submit {
   width: 100%;
@@ -607,7 +626,7 @@ textarea.ck-input { resize: vertical; min-height: 82px; }
           style="display:none" onchange="handleFileSelect(this)"/>
         <div class="ck-upload-icon" id="uploadIcon">📎</div>
         <div class="ck-upload-txt" id="uploadTxt">اضغط لرفع التصميم</div>
-        <div class="ck-upload-sub" id="uploadSub">PNG, JPG, PDF, AI, PSD — حد أقصى 10MB</div>
+        <div class="ck-upload-sub" id="uploadSub">PNG, JPG, PDF, AI, PSD — حد أقصى 5MB</div>
       </div>
       <div class="ck-upload-preview" id="uploadPreview" style="display:none">
         <div class="ck-upload-file-row">
@@ -688,7 +707,17 @@ textarea.ck-input { resize: vertical; min-height: 82px; }
     </div>
 
     <!-- Feedback -->
-    <div id="ck-feedback"></div>
+    <div id="ck-feedback" role="status" aria-live="polite"></div>
+
+    <!-- الطلب انحفظ بس بعض الملفات ما ترفعت -->
+    <div class="ck-retry" id="ckRetry" role="alert">
+      <div id="ckRetryTxt"></div>
+      <ul id="ckRetryList"></ul>
+      <div class="ck-retry-btns">
+        <button type="button" id="ckRetryBtn"></button>
+        <button type="button" class="sec" id="ckSkipBtn"></button>
+      </div>
+    </div>
 
     <!-- Place Order / Pay with Dahabia -->
     <button class="ck-submit" id="placeOrderBtn" onclick="handlePlaceOrder()">
@@ -761,6 +790,7 @@ textarea.ck-input { resize: vertical; min-height: 82px; }
             <span class="ck-tot-currency">دج</span>
           </div>
         </div>
+        <div class="ck-dzd-note" id="dzdNote">المبلغ النهائي بالدينار الجزائري (دج)، حتى لو اخترت عملة أخرى في المتجر</div>
       </div>
 
       <div class="ck-delivery">
@@ -788,9 +818,88 @@ textarea.ck-input { resize: vertical; min-height: 82px; }
 //  Flow: fill form → validate → build order → save → redirect
 // ════════════════════════════════════════════════════════════
 
-var checkoutDiscount  = 0;
+var checkoutDiscount  = 0;    // نسبة الخصم المتحقق منها
+var appliedCode       = '';   // الكود اللي تحقّقنا منه (مو اللي مكتوب في الخانة الحين)
 var selectedPayMethod = 'cod';
-var CHECKOUT_CODES    = { A3M10:10, A3M20:20, STUDENT:15, WELCOME:25, VIP50:50 };
+var placing           = false; // يمنع الضغط مرتين على "تأكيد الطلب"
+// أكواد الخصم ما عادت هنا: تُقرأ من Firestore (scripts/services/discounts.js)
+
+// ── رسائل الصفحة بالثلاث لغات ──
+var CK_MSG = {
+  ar: {
+    fileBig: 'الملف أكبر من 5MB. صغّره أو أرسله بعد الطلب في المحادثة.',
+    sending: '⏳ جاري إرسال الطلب...',
+    saveFail: '⚠️ ما انحفظ الطلب، فما تم تأكيده. تأكد من الإنترنت وحاول مرة ثانية.',
+    uploading: '⬆️ جاري رفع الملفات ({0}/{1})...',
+    filesFailed: 'تم تسجيل طلبك برقم {0}، لكن هذه الملفات لم تُرفع:',
+    retry: '↻ أعد المحاولة',
+    skip: 'أكمل بدونها (أرسلها لاحقاً في المحادثة)',
+    received: '✅ تم استلام طلبك! رقم: {0}',
+    discCheck: '… جاري التحقق',
+    discOk: '✦ خصم {0}% مطبّق!',
+    discBad: '✕ كود غير صالح',
+    discNet: '⚠️ تعذّر التحقق من الكود، حاول لاحقاً',
+    discGone: '⚠️ كود الخصم ما عاد صالحاً. شلناه، راجع المجموع وأكّد من جديد.',
+    printFile: 'ملف الطباعة — {0} ({1})',
+    srcFile: 'مشروع التصميم — {0}',
+    yourFile: 'ملفك: {0}',
+    loading: 'الصفحة لسا تتحمّل، انتظر ثانية وحاول من جديد.',
+  },
+  en: {
+    fileBig: 'The file is over 5MB. Make it smaller or send it in the order chat afterwards.',
+    sending: '⏳ Sending your order...',
+    saveFail: "⚠️ The order wasn't saved, so it isn't confirmed. Check your connection and try again.",
+    uploading: '⬆️ Uploading files ({0}/{1})...',
+    filesFailed: 'Your order {0} is saved, but these files did not upload:',
+    retry: '↻ Try again',
+    skip: 'Continue without them (send them later in the chat)',
+    received: '✅ Order received! Number: {0}',
+    discCheck: '… Checking',
+    discOk: '✦ {0}% off applied!',
+    discBad: '✕ Invalid code',
+    discNet: "⚠️ Couldn't check the code, try later",
+    discGone: '⚠️ The discount code is no longer valid. We removed it: check the total and confirm again.',
+    printFile: 'Print file — {0} ({1})',
+    srcFile: 'Design project — {0}',
+    yourFile: 'Your file: {0}',
+    loading: 'The page is still loading. Wait a second and try again.',
+  },
+  fr: {
+    fileBig: "Le fichier dépasse 5 Mo. Réduisez-le ou envoyez-le ensuite dans le chat de la commande.",
+    sending: '⏳ Envoi de la commande...',
+    saveFail: "⚠️ La commande n'a pas été enregistrée, elle n'est donc pas confirmée. Vérifiez votre connexion et réessayez.",
+    uploading: '⬆️ Envoi des fichiers ({0}/{1})...',
+    filesFailed: "Votre commande {0} est enregistrée, mais ces fichiers n'ont pas été envoyés :",
+    retry: '↻ Réessayer',
+    skip: "Continuer sans eux (envoyez-les plus tard dans le chat)",
+    received: '✅ Commande reçue ! Numéro : {0}',
+    discCheck: '… Vérification',
+    discOk: '✦ Remise de {0}% appliquée !',
+    discBad: '✕ Code invalide',
+    discNet: '⚠️ Vérification du code impossible, réessayez plus tard',
+    discGone: "⚠️ Le code promo n'est plus valide. Nous l'avons retiré : vérifiez le total et confirmez à nouveau.",
+    printFile: "Fichier d'impression — {0} ({1})",
+    srcFile: 'Projet de design — {0}',
+    yourFile: 'Votre fichier : {0}',
+    loading: 'La page se charge encore. Attendez une seconde et réessayez.',
+  }
+};
+function ckMsg(key) {
+  var lang = document.documentElement.lang;
+  var s = (CK_MSG[lang] || CK_MSG.ar)[key] || CK_MSG.ar[key] || key;
+  for (var i = 1; i < arguments.length; i++) s = s.replace('{' + (i - 1) + '}', arguments[i]);
+  return s;
+}
+
+// المجموع: نفس المعادلة في scripts/services/discounts.js و firestore.rules (الخصم يتقرّب للأسفل)
+function calcTotals(cart, pct) {
+  if (window.A3MDiscounts) return window.A3MDiscounts.calcTotals(cart, pct);
+  var sub  = cart.reduce(function(s,i){ return s + (Number(i.price)||0)*(Number(i.qty)||1); }, 0);
+  var bulk = sub >= 5000 ? Math.floor(sub * 20 / 100) : 0;
+  var aft  = sub - bulk;
+  var disc = pct > 0 ? Math.floor(aft * pct / 100) : 0;
+  return { sub: sub, bulk: bulk, aft: aft, disc: disc, tot: aft - disc };
+}
 
 // ════════════════════════════════════════════════════════════
 //  EMAILJS CONFIG
@@ -861,8 +970,9 @@ window.copyCCP = copyCCP;
 function handleFileSelect(input) {
   var file = input.files[0];
   if (!file) return;
-  if (file.size > 10 * 1024 * 1024) {
-    alert('الملف أكبر من 10MB — اختر ملفاً أصغر');
+  // الملفات تنحفظ داخل Firestore (الخطة المجانية ما فيها Storage): الحد 5MB
+  if (file.size > 5 * 1024 * 1024) {
+    showFeedback('error', '⚠️ ' + ckMsg('fileBig'));
     input.value = ''; return;
   }
   selectedFile = file;
@@ -894,65 +1004,38 @@ function clearFile() {
 }
 window.clearFile = clearFile;
 
-// ── Upload file to Firebase Storage → return download URL ──
-function uploadDesignFile(file, orderId) {
-  return new Promise(function(resolve, reject) {
-    // Show progress bar
-    var prog = document.getElementById('uploadProgress');
-    var bar  = document.getElementById('uploadBar');
-    if (prog) prog.style.display = 'block';
-
-    // Use Firebase Storage via module (exposed from the module script below)
-    if (typeof window._fbUpload === 'function') {
-      window._fbUpload(file, orderId, function(pct) {
-        if (bar) bar.style.width = pct + '%';
-      })
-      .then(function(url) { if (bar) bar.style.width='100%'; resolve(url); })
-      .catch(reject);
-    } else {
-      // Fallback: no storage available — just resolve with filename
-      console.warn('Firebase Storage not available — file not uploaded');
-      if (bar) bar.style.width = '100%';
-      resolve('(ملف محلي: ' + file.name + ')');
-    }
-  });
+// ── Discount: الكود يتحقق منه من Firestore (أو السيرفر لو SERVER_ORDERS) ──
+function setDiscountMsg(color, text) {
+  var msg = document.getElementById('discountMsg');
+  if (!msg) return;
+  msg.textContent = '';
+  var s = document.createElement('span');
+  s.style.color = color; s.textContent = text;
+  msg.appendChild(s);
 }
-
-// ── Discount ──
 function applyCheckoutDiscount() {
   var inp = document.getElementById('discountInput');
-  var msg = document.getElementById('discountMsg');
-  if (!inp || !msg) return;
+  if (!inp) return;
   var code = inp.value.trim().toUpperCase();
-  if (window.A3M_SERVER_ORDERS && typeof window._checkDiscountServer === 'function') {
-    window._checkDiscountServer(code).then(function(r) {
-      if (r && r.valid) {
-        checkoutDiscount = r.pct;
-        msg.innerHTML = '<span style="color:#4ade80">✦ خصم ' + Number(r.pct) + '% مطبّق!</span>';
-        inp.style.borderColor = 'rgba(34,197,94,.4)';
-      } else {
-        checkoutDiscount = 0;
-        msg.innerHTML = '<span style="color:#f87171">✕ كود غير صالح</span>';
-        inp.style.borderColor = 'rgba(239,68,68,.4)';
-      }
-      window.checkoutDiscount = checkoutDiscount;
-      rerenderSummary();
-    }).catch(function() {
-      msg.innerHTML = '<span style="color:#f87171">⚠️ تعذّر التحقق، حاول لاحقاً</span>';
-    });
-    return;
-  }
-  if (CHECKOUT_CODES[code]) {
-    checkoutDiscount = CHECKOUT_CODES[code];
-    msg.innerHTML = '<span style="color:#4ade80">✦ خصم ' + checkoutDiscount + '% مطبّق!</span>';
-    inp.style.borderColor = 'rgba(34,197,94,.4)';
-  } else {
-    checkoutDiscount = 0;
-    msg.innerHTML = '<span style="color:#f87171">✕ كود غير صالح</span>';
-    inp.style.borderColor = 'rgba(239,68,68,.4)';
-  }
-  window.checkoutDiscount = checkoutDiscount;
-  rerenderSummary();
+  if (!code) return;
+  if (!window.A3MDiscounts) { setDiscountMsg('#f87171', ckMsg('discNet')); return; }
+  setDiscountMsg('#60a5fa', ckMsg('discCheck'));
+  window.A3MDiscounts.checkDiscountCode(code).then(function(r) {
+    if (r.valid) {
+      checkoutDiscount = r.pct; appliedCode = r.code;
+      setDiscountMsg('#4ade80', ckMsg('discOk', Number(r.pct)));
+      inp.style.borderColor = 'rgba(34,197,94,.4)';
+    } else {
+      checkoutDiscount = 0; appliedCode = '';
+      setDiscountMsg('#f87171', ckMsg('discBad'));
+      inp.style.borderColor = 'rgba(239,68,68,.4)';
+    }
+    window.checkoutDiscount = checkoutDiscount;
+    rerenderSummary();
+  }).catch(function(e) {
+    console.warn('discount check:', e && (e.code || e.message));
+    setDiscountMsg('#f87171', ckMsg('discNet'));
+  });
 }
 window.applyCheckoutDiscount = applyCheckoutDiscount;
 
@@ -979,11 +1062,8 @@ function rerenderSummary() {
     return;
   }
 
-  var sub  = cart.reduce(function(s,i){ return s + (i.price||0)*(i.qty||1); }, 0);
-  var bulk = sub >= 5000 ? Math.round(sub*.20) : 0;
-  var aft  = sub - bulk;
-  var disc = checkoutDiscount > 0 ? Math.round(aft*(checkoutDiscount/100)) : 0;
-  var tot  = aft - disc;
+  var T    = calcTotals(cart, checkoutDiscount);
+  var sub  = T.sub, bulk = T.bulk, disc = T.disc, tot = T.tot;
   var qty  = cart.reduce(function(s,i){ return s+(i.qty||1); }, 0);
 
   // Badge
@@ -1054,12 +1134,81 @@ function setVal(id,v){ var e=document.getElementById(id); if(e) e.textContent=v;
 function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
 // ════════════════════════════════════════════════════
-//  PLACE ORDER — Main checkout flow
+//  PLACE ORDER — الطلب ما يتأكد للزبون إلا بعد ما ينحفظ فعلاً
+//  1) التحقق  2) حفظ الطلب (وننتظر النتيجة)  3) رفع الملفات داخل Firestore
+//  4) لو ملف ما ترفع: إعادة المحاولة أو المتابعة بدونه  5) الإيميل  6) صفحة النجاح
 // ════════════════════════════════════════════════════
-function handlePlaceOrder() {
-  clearErrors();
+var CK = null; // الطلب الجاري: { order, cart, files: [{ label, file, meta, done }] }
 
-  // ── 1. Collect & Validate ──
+function setPlaceBtn(busy) {
+  var b = document.getElementById('placeOrderBtn');
+  if (!b) return;
+  b.disabled = !!busy;
+  b.style.opacity = busy ? '.7' : '';
+  b.style.cursor  = busy ? 'wait' : '';
+}
+
+function makeOrderId() {
+  // رقم الطلب هو "مفتاح" متابعة الطلب في chat.html، فلازم يكون عشوائياً وما ينخمّن:
+  // 12 حرف من crypto (حوالي 60 بت)
+  var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = crypto.getRandomValues(new Uint8Array(12)), s = '';
+  for (var i = 0; i < b.length; i++) { s += A[b[i] % A.length]; if (i === 3 || i === 7) s += '-'; }
+  return 'A3M-' + s;
+}
+
+// السلة كما تنحفظ في الطلب: حقول معروفة بس، وصور صغيرة (حد مستند Firestore 1MB)
+function orderCart(cart) {
+  var budget = 450000;
+  return cart.slice(0, 40).map(function(i) {
+    var line = {
+      id:    String(i.id == null ? '' : i.id).slice(0, 80),
+      name:  String(i.name || '').slice(0, 120),
+      qty:   Math.max(1, Math.min(200, Math.floor(Number(i.qty) || 1))),
+      price: Number(i.price) || 0,
+    };
+    ['size', 'color', 'printType', 'details', 'prodType', 'garmentColor', 'designId', 'designName', 'emoji', 'paperSize']
+      .forEach(function(k) { if (i[k] != null && i[k] !== '') line[k] = String(i[k]).slice(0, 200); });
+    if (i.isCustom) line.isCustom = true;
+    if (Array.isArray(i.faces)) line.faces = i.faces.slice(0, 6).map(String);
+    var img = typeof i.imgUrl === 'string' ? i.imgUrl : '';
+    if (img && img.length <= 150000 && img.length <= budget) { line.imgUrl = img; budget -= img.length; }
+    return line;
+  });
+}
+
+// الملفات اللي بنرفعها مع الطلب: ملف الزبون + ملفات الطباعة ومشروع كل تصميم من المصمم
+async function collectFiles(cart) {
+  var files = [];
+  var MAX = (window.A3MOrderFiles && window.A3MOrderFiles.FILE_MAX) || 5 * 1024 * 1024;
+  if (selectedFile) files.push({ label: ckMsg('yourFile', selectedFile.name), file: selectedFile, meta: { kind: 'design' } });
+  if (typeof window._readDesignFiles !== 'function') return files;
+  var custom = cart.filter(function(i) { return i.isCustom; });
+  for (var k = 0; k < custom.length; k++) {
+    var it = custom[k], title = it.designName || it.name || 'design';
+    var got = null;
+    try { got = await window._readDesignFiles(it.id); } catch (e) { console.warn('design files:', e); }
+    if (!got) continue;
+    got.prints.forEach(function(p) {
+      if (!p.blob || p.blob.size > MAX) return;
+      files.push({
+        label: ckMsg('printFile', title, p.face),
+        file: p.blob,
+        meta: { kind: 'print', item: it.id, face: p.face, dpi: p.dpi, name: 'A3M_' + p.face + '_' + p.dpi + 'dpi.png' },
+      });
+    });
+    if (got.source && got.source.size <= MAX) {
+      files.push({ label: ckMsg('srcFile', title), file: got.source, meta: { kind: 'source', item: it.id, name: 'design.a3m.json' } });
+    }
+  }
+  return files.slice(0, 20);
+}
+
+async function handlePlaceOrder() {
+  if (placing) return;
+  clearErrors();
+  hideRetry();
+
+  // ── 1. التحقق ──
   var name   = get('c_name');
   var phone  = get('c_phone');
   var wilaya = get('c_wilaya');
@@ -1078,159 +1227,188 @@ function handlePlaceOrder() {
     return;
   }
 
-  // ── 2. Cart check ──
   var cart = [];
   try { cart = JSON.parse(localStorage.getItem('a3m_cart')) || []; } catch(e){}
   if (!cart.length) {
     showFeedback('error','⚠️ السلة فارغة — أضف منتجات أولاً');
     return;
   }
-
-  // ── 3. Build order ──
-  var sub  = cart.reduce(function(s,i){ return s+(i.price||0)*(i.qty||1); }, 0);
-  var bulk = sub>=5000 ? Math.round(sub*.20):0;
-  var aft  = sub-bulk;
-  var disc = checkoutDiscount>0 ? Math.round(aft*(checkoutDiscount/100)):0;
-  var tot  = aft-disc;
-
-  // رقم الطلب هو "مفتاح" متابعة الطلب في chat.html، فلازم يكون عشوائياً وما ينخمّن:
-  // 12 حرف من crypto (حوالي 60 بت) بدل الوقت + Math.random
-  var orderId = (function () {
-    var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = crypto.getRandomValues(new Uint8Array(12)), s = '';
-    for (var i = 0; i < b.length; i++) { s += A[b[i] % A.length]; if (i === 3 || i === 7) s += '-'; }
-    return 'A3M-' + s;
-  })();
-
-  var order = {
-    id:        orderId,
-    status:    'pending',
-    createdAt: new Date().toISOString(),
-    customer: {
-      name:    name.trim(),
-      phone:   phone.trim(),
-      wilaya:  wilaya,
-      city:    get('c_city'),
-      address: addr.trim(),
-      notes:   get('c_notes'),
-    },
-    payment: { method: selectedPayMethod, status: 'pending' },
-    cart:    cart,
-    pricing: {
-      subtotal: sub, bulkDiscount: bulk,
-      codeDiscount: disc, discountPct: checkoutDiscount,
-      codeUsed: disc>0 ? (get('discountInput')||'') : '',
-      total: tot, shipping: 0,
-    }
-  };
-
-  // ── 4. Persist + finish (يُنفَّذ بعد أن يؤكد السيرفر الطلب في الوضع الآمن) ──
-  var continueOrder = function() {
-  try {
-    var history = JSON.parse(localStorage.getItem('a3m_orders')||'[]');
-    history.unshift(order);
-    localStorage.setItem('a3m_orders',     JSON.stringify(history));
-    localStorage.setItem('a3m_last_order', JSON.stringify(order));
-    console.log('✦ Order saved locally:', orderId);
-  } catch(e){ console.warn('Order save error:', e); }
-  // Firestore save (non-blocking — exposed from module script)
-  if (!order.serverConfirmed && typeof window._saveOrderToFirestore === 'function') {
-    window._saveOrderToFirestore(order).catch(function(e){ console.warn('Firestore save failed:', e); });
-  }
-
-  // ── 5. Branch by payment method ──
-  var doFinish = function(fileUrl) {
-    order.designFileUrl  = fileUrl || '';
-    order.designFileName = uploadedFileName || '';
-
-    // ── Build items list string for email ──
-    var itemsList = cart.map(function(it) {
-      return '• ' + it.name + ' × ' + (it.qty||1) + ' = ' + ((it.price||0)*(it.qty||1)).toLocaleString() + ' دج';
-    }).join('\n');
-
-    var payLabel = selectedPayMethod === 'ccp'
-      ? 'بريد موب / CCP — رقم: ' + CCP_NUMBER
-      : 'الدفع عند الاستلام (COD)';
-
-    // ── EmailJS params ──
-    var emailParams = {
-      order_id:       orderId,
-      customer_name:  order.customer.name,
-      customer_phone: order.customer.phone,
-      customer_wilaya:order.customer.wilaya + (order.customer.city ? ' — ' + order.customer.city : ''),
-      customer_address:order.customer.address,
-      customer_notes: order.customer.notes || 'لا توجد ملاحظات',
-      payment_method: payLabel,
-      items_list:     itemsList,
-      subtotal:       sub.toLocaleString() + ' دج',
-      bulk_discount:  bulk > 0 ? '− ' + bulk.toLocaleString() + ' دج (20% جملة)' : 'لا يوجد',
-      code_discount:  disc > 0 ? '− ' + disc.toLocaleString() + ' دج (' + order.pricing.codeUsed + ')' : 'لا يوجد',
-      total:          tot.toLocaleString() + ' دج',
-      design_file:    fileUrl ? fileUrl : 'لم يُرفع ملف',
-      order_date:     new Date().toLocaleString('ar-DZ'),
-      reply_to:       'no-reply@a3mprint.com',
-    };
-
-    // ── Send email ──
-    showFeedback('loading', '📧 جاري إرسال الطلب...');
-
-    emailjs.init(EJS.publicKey);
-    emailjs.send(EJS.serviceId, EJS.templateId, emailParams)
-      .then(function() {
-        console.log('✅ Email sent for order:', orderId);
-        finishOrder(orderId);
-      })
-      .catch(function(err) {
-        console.warn('EmailJS error:', err);
-        // نكمل حتى لو الإيميل فشل — الطلب محفوظ في localStorage
-        finishOrder(orderId);
-      });
-  };
-
-  // ── Upload file first if exists, then finish ──
-  if (selectedFile) {
-    showFeedback('loading', '⬆️ جاري رفع ملف التصميم...');
-    uploadDesignFile(selectedFile, orderId)
-      .then(function(url) {
-        uploadedFileUrl = url;
-        if (order.serverConfirmed && window._attachDesignServer) {
-          window._attachDesignServer(orderId, url, uploadedFileName).catch(function(e){ console.warn('attach design failed:', e); });
-        }
-        doFinish(url);
-      })
-      .catch(function()   { doFinish(''); });
-  } else {
-    doFinish('');
-  }
-  }; // end continueOrder
-
-  if (window.A3M_SERVER_ORDERS && typeof window._placeOrderServer === 'function') {
-    var pbtn = document.getElementById('placeOrderBtn');
-    if (pbtn) pbtn.disabled = true;
-    showFeedback('loading', '⏳ جاري إرسال الطلب...');
-    window._placeOrderServer({
-      customer:      order.customer,
-      paymentMethod: selectedPayMethod,
-      discountCode:  checkoutDiscount > 0 ? (get('discountInput') || '') : '',
-      cart: cart.map(function(i){
-        return { id:i.id, name:i.name, qty:i.qty, price:i.price,
-                 isCustom:!!i.isCustom, prodType:i.prodType, imgUrl:i.imgUrl };
-      })
-    }).then(function(res) {
-      // السعر ورقم الطلب من السيرفر فقط
-      orderId = res.orderId; order.id = res.orderId; order.pricing = res.pricing; order.serverConfirmed = true;
-      sub = res.pricing.subtotal; bulk = res.pricing.bulkDiscount; disc = res.pricing.codeDiscount; tot = res.pricing.total;
-      continueOrder();
-    }).catch(function(e) {
-      if (pbtn) pbtn.disabled = false;
-      showFeedback('error', '⚠️ ' + ((e && e.message) || 'تعذّر إرسال الطلب، حاول مجدداً'));
-    });
+  if (!window.A3MOrderFiles || typeof window._saveOrderToFirestore !== 'function') {
+    showFeedback('error', '⚠️ ' + ckMsg('loading'));
     return;
   }
-  continueOrder();
+
+  placing = true;
+  setPlaceBtn(true);
+  showFeedback('loading', ckMsg('sending'));
+
+  try {
+    var files = await collectFiles(cart);
+    var lines = orderCart(cart);
+    // المجموع من نفس الأسطر اللي تنحفظ، عشان firestore.rules ولوحة الأدمن يطلعون نفس الرقم
+    var T = calcTotals(lines, checkoutDiscount);
+    var order = {
+      id:        makeOrderId(),
+      status:    'pending',
+      customer: {
+        name:    name.trim().slice(0, 100),
+        phone:   phone.replace(/[\s\-]/g, '').slice(0, 20),   // 0555123456 (بدون فراغات)
+        wilaya:  wilaya.slice(0, 60),
+        city:    get('c_city').trim().slice(0, 80),
+        address: addr.trim().slice(0, 400),
+        notes:   get('c_notes').trim().slice(0, 1000),
+      },
+      payment: { method: selectedPayMethod === 'ccp' ? 'ccp' : 'cod', status: 'pending' },
+      cart:    lines,
+      pricing: {
+        subtotal: T.sub, bulkDiscount: T.bulk,
+        codeDiscount: T.disc, discountPct: checkoutDiscount > 0 ? checkoutDiscount : 0,
+        codeUsed: checkoutDiscount > 0 ? appliedCode : '',
+        total: T.tot, shipping: 0,
+      },
+      filesExpected: files.length,
+    };
+
+    // ── 2. حفظ الطلب: ما نكمل إلا لو انحفظ ──
+    if (window.A3M_SERVER_ORDERS && typeof window._placeOrderServer === 'function') {
+      var res = await window._placeOrderServer({
+        customer:      order.customer,
+        paymentMethod: order.payment.method,
+        discountCode:  order.pricing.codeUsed,
+        cart: cart.map(function(i){
+          return { id:i.id, name:i.name, qty:i.qty, price:i.price,
+                   isCustom:!!i.isCustom, prodType:i.prodType, imgUrl:i.imgUrl };
+        })
+      });
+      // السعر ورقم الطلب من السيرفر فقط
+      order.id = res.orderId; order.pricing = res.pricing;
+    } else {
+      await window._saveOrderToFirestore(order);
+    }
+  } catch (e) {
+    console.warn('order save failed:', e && (e.code || e.message), e);
+    placing = false;
+    setPlaceBtn(false);
+    // الكود انتهى أو انحذف بين التحقق والطلب: نشيله ونخلّي الزبون يراجع المجموع
+    if (order && order.pricing && order.pricing.codeUsed && window.A3MDiscounts) {
+      var still = await window.A3MDiscounts.checkDiscountCode(order.pricing.codeUsed).catch(function(){ return null; });
+      if (still && !still.valid) {
+        checkoutDiscount = 0; appliedCode = ''; window.checkoutDiscount = 0;
+        setDiscountMsg('#f87171', ckMsg('discBad'));
+        rerenderSummary();
+        showFeedback('error', ckMsg('discGone'));
+        return;
+      }
+    }
+    showFeedback('error', ckMsg('saveFail'));
+    return;
+  }
+
+  // الطلب صار محفوظ: نسجّله على الجهاز ونفضّي السلة (لو سكّر الصفحة ما يطلب مرتين)
+  order.createdAt = new Date().toISOString();
+  try {
+    var history = JSON.parse(localStorage.getItem('a3m_orders') || '[]');
+    history.unshift(order);
+    localStorage.setItem('a3m_orders',     JSON.stringify(history.slice(0, 30)));
+    localStorage.setItem('a3m_last_order', JSON.stringify(order));
+  } catch(e){ console.warn('local order copy:', e); }
+  try { localStorage.removeItem('a3m_cart'); sessionStorage.removeItem('a3m_disc_code'); } catch(e){}
+
+  CK = { order: order, cart: cart, files: files };
+  await uploadAndFinish();
 }
 window.handlePlaceOrder = handlePlaceOrder;
-// Allow checkout-main.js to call this too
 window.placeOrder = handlePlaceOrder;
+
+// ── 3 + 4: رفع الملفات، ولو فيه فشل نسأل الزبون ──
+async function uploadAndFinish() {
+  hideRetry();
+  var total = CK.files.length;
+  for (var i = 0; i < CK.files.length; i++) {
+    var f = CK.files[i];
+    if (f.done) continue;
+    showFeedback('loading', ckMsg('uploading', i + 1, total));
+    var bar = document.getElementById('uploadBar'), prog = document.getElementById('uploadProgress');
+    if (f.meta.kind === 'design' && prog) prog.style.display = 'block';
+    try {
+      await window.A3MOrderFiles.uploadOrderFile(CK.order.id, f.file, f.meta, function(pct) {
+        if (f.meta.kind === 'design' && bar) bar.style.width = pct + '%';
+      });
+      f.done = true;
+    } catch (e) {
+      console.warn('upload failed:', f.label, e && (e.code || e.message));
+    }
+  }
+  var failed = CK.files.filter(function(x) { return !x.done; });
+  if (failed.length) { showRetry(failed); return; }
+  await sendEmailAndFinish();
+}
+
+function showRetry(failed) {
+  clearErrors();
+  var box = document.getElementById('ckRetry');
+  document.getElementById('ckRetryTxt').textContent = ckMsg('filesFailed', CK.order.id);
+  var ul = document.getElementById('ckRetryList');
+  ul.textContent = '';
+  failed.forEach(function(f) { var li = document.createElement('li'); li.textContent = f.label; ul.appendChild(li); });
+  var rb = document.getElementById('ckRetryBtn'), sb = document.getElementById('ckSkipBtn');
+  rb.textContent = ckMsg('retry'); sb.textContent = ckMsg('skip');
+  rb.disabled = sb.disabled = false;
+  rb.onclick = function() { rb.disabled = sb.disabled = true; uploadAndFinish(); };
+  sb.onclick = function() { rb.disabled = sb.disabled = true; sendEmailAndFinish(); };
+  box.classList.add('show');
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function hideRetry() {
+  var box = document.getElementById('ckRetry');
+  if (box) box.classList.remove('show');
+}
+
+// ── 5. الإيميل (ما يوقف الطلب لو فشل: الطلب محفوظ في Firestore) ──
+async function sendEmailAndFinish() {
+  hideRetry();
+  var o = CK.order, p = o.pricing, c = o.customer;
+  var up = CK.files.filter(function(f) { return f.done; }).length;
+  var miss = CK.files.filter(function(f) { return !f.done; });
+  var itemsList = CK.cart.map(function(it) {
+    return '• ' + it.name + ' × ' + (it.qty||1) + ' = ' + ((it.price||0)*(it.qty||1)).toLocaleString() + ' دج';
+  }).join('\n');
+  var filesTxt = !CK.files.length ? 'لم يُرفع ملف'
+    : up + ' ملف داخل الطلب (افتحها من لوحة الأدمن)' + (miss.length ? '\n⚠️ ما ترفع: ' + miss.map(function(f){ return f.label; }).join('، ') : '');
+
+  var emailParams = {
+    order_id:        o.id,
+    customer_name:   c.name,
+    customer_phone:  c.phone,
+    customer_wilaya: c.wilaya + (c.city ? ' — ' + c.city : ''),
+    customer_address:c.address,
+    customer_notes:  c.notes || 'لا توجد ملاحظات',
+    payment_method:  o.payment.method === 'ccp' ? 'بريد موب / CCP — رقم: ' + CCP_NUMBER : 'الدفع عند الاستلام (COD)',
+    items_list:      itemsList,
+    subtotal:        Number(p.subtotal).toLocaleString() + ' دج',
+    bulk_discount:   p.bulkDiscount > 0 ? '− ' + Number(p.bulkDiscount).toLocaleString() + ' دج (20% جملة)' : 'لا يوجد',
+    code_discount:   p.codeDiscount > 0 ? '− ' + Number(p.codeDiscount).toLocaleString() + ' دج (' + (p.codeUsed || '') + ')' : 'لا يوجد',
+    total:           Number(p.total).toLocaleString() + ' دج',
+    design_file:     filesTxt,
+    order_date:      new Date().toLocaleString('ar-DZ'),
+    reply_to:        'no-reply@a3mprint.com',
+  };
+
+  showFeedback('loading', ckMsg('sending'));
+  if (window.emailjs) {
+    try {
+      emailjs.init(EJS.publicKey);
+      await Promise.race([
+        emailjs.send(EJS.serviceId, EJS.templateId, emailParams),
+        new Promise(function(r) { setTimeout(r, 8000); }),
+      ]);
+    } catch (err) { console.warn('EmailJS error:', err); }
+  }
+  if (typeof window._clearDesignFiles === 'function') {
+    window._clearDesignFiles(CK.cart.filter(function(i){ return i.isCustom; }).map(function(i){ return i.id; }));
+  }
+  finishOrder(o.id);
+}
 
 function finishOrder(orderId) {
   // Button success state
@@ -1241,6 +1419,7 @@ function finishOrder(orderId) {
     btn.style.background = 'linear-gradient(135deg,#16a34a,#22c55e)';
     btn.style.boxShadow  = '0 8px 30px rgba(34,197,94,.4)';
     btn.style.transform  = 'none';
+    btn.style.opacity    = '';
   }
 
   // Advance steps visually
@@ -1253,16 +1432,14 @@ function finishOrder(orderId) {
   setTimeout(function(){ advanceStep('stp3','line2'); }, 200);
   setTimeout(function(){ advanceStep('stp4','line3'); }, 500);
 
-  showFeedback('success','✅ تم استلام طلبك! رقم: ' + orderId);
+  showFeedback('success', ckMsg('received', orderId));
 
-  // Show loading overlay then redirect
   setTimeout(function(){
     var ov = document.getElementById('ckOverlay');
     if (ov) ov.classList.add('show');
   }, 700);
 
   setTimeout(function(){
-    localStorage.removeItem('a3m_cart');
     window.location.href = '../pages/success.html?ref=' + encodeURIComponent(orderId);
   }, 1800);
 }
@@ -1341,6 +1518,8 @@ var CO_LANGS = {
     deliveryEstimate:'التوصيل خلال 3–7 أيام عمل في جميع الولايات',
     placeOrder:'✦ تأكيد الطلب', overlayTxt:'جاري معالجة طلبك...',
     notesPlaceholder:'مثلاً: اللون الأساسي أزرق، الخط عربي، مقاسات L و M...',
+    dzdNote:'المبلغ النهائي بالدينار الجزائري (دج)، حتى لو اخترت عملة أخرى في المتجر',
+    uploadSub:'PNG, JPG, PDF, AI, PSD — حد أقصى 5MB',
   },
   en:{
     dir:'ltr', globeLabel:'English', back:'← Back to Store',
@@ -1361,6 +1540,8 @@ var CO_LANGS = {
     deliveryEstimate:'Delivery in 3–7 business days to all wilayas',
     placeOrder:'✦ Place Order', overlayTxt:'Processing your order...',
     notesPlaceholder:'e.g. Main color blue, Arabic font, sizes L and M...',
+    dzdNote:'You pay the final amount in Algerian dinars (DZD), even if you picked another currency in the store',
+    uploadSub:'PNG, JPG, PDF, AI, PSD — 5MB max',
   },
   fr:{
     dir:'ltr', globeLabel:'Français', back:'← Retour au magasin',
@@ -1381,6 +1562,8 @@ var CO_LANGS = {
     deliveryEstimate:'Livraison en 3–7 jours ouvrables dans toutes les wilayas',
     placeOrder:'✦ Confirmer la commande', overlayTxt:'Traitement en cours...',
     notesPlaceholder:'Ex: Couleur bleue, police arabe, tailles L et M...',
+    dzdNote:'Le montant final se paie en dinars algériens (DA), même si vous avez choisi une autre devise dans la boutique',
+    uploadSub:'PNG, JPG, PDF, AI, PSD — 5 Mo max',
   }
 };
 
@@ -1413,6 +1596,8 @@ function setCheckoutLang(lang) {
   s('wilayaDefault',    t.wilayaDefault);
   s('deliveryEstimate', t.deliveryEstimate);
   s('overlayTxt',       t.overlayTxt);
+  s('dzdNote',          t.dzdNote);
+  s('uploadSub',        t.uploadSub);
   sp('discountInput',   t.discPlaceholder);
   sp('c_notes',         t.notesPlaceholder);
 
@@ -1451,56 +1636,97 @@ document.addEventListener('DOMContentLoaded', function(){
   });
 });
 </script>
-<!-- Firebase Storage + Firestore — يرفع ملف التصميم ويحفظ الطلب -->
+<!-- Firestore: يحفظ الطلب ويرفع ملفاته. الخطة المجانية ما فيها Storage، فالملفات تنحفظ داخل Firestore -->
 <script type="module">
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getStorage, ref, uploadBytesResumable, getDownloadURL }
-  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 import { getFirestore, doc, setDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { getFunctions, httpsCallable }
-  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { firebaseConfig as cfg, FUNCTIONS_REGION, SERVER_ORDERS }
   from "../scripts/services/firebase-config.js";
+import "../scripts/services/discounts.js";    // window.A3MDiscounts: أكواد الخصم + المجموع
+import "../scripts/services/order-files.js";  // window.A3MOrderFiles: رفع الملفات داخل Firestore
 
+var app  = getApps().length ? getApps()[0] : initializeApp(cfg);
+var db   = getFirestore(app);
+var auth = getAuth(app);
 
-
-var app     = getApps().length ? getApps()[0] : initializeApp(cfg);
-var storage = getStorage(app);
-var db      = getFirestore(app);
-
-// ── المسار الآمن: السيرفر يحسب السعر ويولّد رقم الطلب (functions/index.js) ──
+// ── المسار الآمن (يحتاج دوال السيرفر = خطة Blaze): السيرفر يحسب السعر ويولّد رقم الطلب ──
 window.A3M_SERVER_ORDERS = SERVER_ORDERS;
-var fns = getFunctions(app, FUNCTIONS_REGION);
-function call(name, data) { return httpsCallable(fns, name)(data).then(function(r){ return r.data; }); }
-window._placeOrderServer   = function(payload) { return call('placeOrder', payload); };
-window._attachDesignServer = function(orderId, url, name) { return call('attachDesignFile', { orderId: orderId, url: url, name: name }); };
-window._checkDiscountServer = function(code) { return call('checkDiscount', { code: code }); };
+if (SERVER_ORDERS) {
+  window._placeOrderServer = async function(payload) {
+    const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js");
+    const r = await httpsCallable(getFunctions(app, FUNCTIONS_REGION), "placeOrder")(payload);
+    return r.data;
+  };
+}
 
-// ── Upload file to Firebase Storage ──
-window._fbUpload = function(file, orderId, onProgress) {
-  return new Promise(function(resolve, reject) {
-    var path    = 'order-designs/' + orderId + '/' + Date.now() + '_' + file.name;
-    var storRef = ref(storage, path);
-    var task    = uploadBytesResumable(storRef, file);
-    task.on('state_changed',
-      function(snap) {
-        var pct = Math.round(snap.bytesTransferred / snap.totalBytes * 100);
-        if (onProgress) onProgress(pct);
-      },
-      reject,
-      function() { getDownloadURL(task.snapshot.ref).then(resolve).catch(reject); }
-    );
+// ── حفظ الطلب (المسار العادي). firestore.rules تتحقق من الشكل والحساب وكود الخصم ──
+window._saveOrderToFirestore = async function(order) {
+  // ننتظر Firebase يرجّع جلسة الدخول (لو الزبون مسجّل، الطلب ينربط بحسابه)
+  if (typeof auth.authStateReady === 'function') await auth.authStateReady().catch(function(){});
+  return setDoc(doc(db, 'orders', order.id), {
+    id:            order.id,
+    status:        'pending',
+    createdAt:     serverTimestamp(),
+    customer:      order.customer,
+    payment:       order.payment,
+    cart:          order.cart,
+    pricing:       order.pricing,
+    statusHistory: [{ status: 'pending', at: new Date().toISOString() }],
+    userId:        auth.currentUser ? auth.currentUser.uid : null,
+    filesExpected: order.filesExpected || 0,
   });
 };
 
-// ── Save order to Firestore ──
-window._saveOrderToFirestore = function(order) {
-  return setDoc(doc(db, 'orders', order.id), {
-    ...order,
-    createdAt: serverTimestamp(),
-    statusHistory: [{ status: 'pending', at: new Date().toISOString() }],
+// ── ملفات التصميم من المصمم (IndexedDB "a3m-designer" على نفس الجهاز) ──
+// المصمم يحفظ لكل تصميم في السلة (scripts/designer/designer.js → storeOrderFiles):
+//   print:<itemId>:<face> = { blob, dpi }   ملف الطباعة
+//   src:<itemId>          = مشروع التصميم (ينفتح بزر "فتح" في المصمم)
+function idb() {
+  return new Promise(function(res, rej) {
+    if (!window.indexedDB) return rej(new Error('no idb'));
+    var r = indexedDB.open('a3m-designer', 1);
+    r.onupgradeneeded = function() { r.result.createObjectStore('kv'); };
+    r.onsuccess = function() { res(r.result); };
+    r.onerror = function() { rej(r.error); };
   });
+}
+function kvTx(mode, fn) {
+  return idb().then(function(d) { return new Promise(function(res, rej) {
+    var tx = d.transaction('kv', mode), out = fn(tx.objectStore('kv'));
+    tx.oncomplete = function() { res(out instanceof IDBRequest ? out.result : out); };
+    tx.onerror = function() { rej(tx.error); };
+  }); });
+}
+function printsOf(itemId) {
+  var pre = 'print:' + itemId + ':', out = [];
+  return kvTx('readonly', function(st) {
+    var cur = st.openCursor(IDBKeyRange.bound(pre, pre + '￿'));
+    cur.onsuccess = function() {
+      var c = cur.result;
+      if (!c) return;
+      if (c.value && c.value.blob) out.push({ face: String(c.key).slice(pre.length), blob: c.value.blob, dpi: c.value.dpi || 0 });
+      c.continue();
+    };
+    return null;
+  }).then(function() { return out; });
+}
+window._readDesignFiles = async function(itemId) {
+  var prints = await printsOf(itemId);
+  var pack = await kvTx('readonly', function(st) { return st.get('src:' + itemId); });
+  var source = pack ? new Blob([JSON.stringify(pack)], { type: 'application/json' }) : null;
+  return prints.length || source ? { prints: prints, source: source } : null;
+};
+// بعد الطلب نمسح الملفات من الجهاز (تاخذ مساحة)
+window._clearDesignFiles = function(itemIds) {
+  kvTx('readwrite', function(st) {
+    itemIds.forEach(function(id) {
+      st.delete(IDBKeyRange.bound('print:' + id + ':', 'print:' + id + ':￿'));
+      st.delete('src:' + id);
+    });
+    return null;
+  }).catch(function(){});
 };
 </script>
 </body>

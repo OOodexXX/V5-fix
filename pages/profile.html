@@ -475,27 +475,25 @@
 <div class="profile-cover">
   <div class="cover-art"></div>
   <div class="cover-pattern"></div>
-  <button class="cover-edit-btn" onclick="toast('تغيير غلاف الصفحة قريباً ✨')">✏ تغيير الغلاف</button>
 </div>
 
 <!-- ── PROFILE HEADER ── -->
 <div class="profile-header">
   <div class="avatar-row">
-    <div class="avatar-outer" onclick="changeAvatar()" title="تغيير الصورة">
+    <div class="avatar-outer">
       <div class="avatar-inner" id="avatarInner">
-        <span id="avatarLetter">A</span>
+        <span id="avatarLetter">?</span>
       </div>
     </div>
     <div class="header-btns">
-      <button class="btn-edit-profile" onclick="toast('تعديل الملف الشخصي قريباً ✨')" id="btnEditProfile">✏ تعديل الملف</button>
       <button class="btn-settings-profile" onclick="openSettings()" title="الإعدادات">⚙</button>
     </div>
   </div>
 
   <div class="user-info">
-    <div class="user-name" id="profileName">Ahmed Ben Ali</div>
-    <div class="user-handle" id="profileHandle">@ahmed · عضو منذ 2024</div>
-    <div class="user-bio" id="profileBio">🎨 مصمم جرافيك | أحب الطباعة الإبداعية<br>📍 الجزائر — A3M Print Studio</div>
+    <div class="user-name" id="profileName"></div>
+    <div class="user-handle" id="profileHandle"></div>
+    <div class="user-bio" id="profileBio"></div>
     <div class="rank-badge" id="rankBadge">🪨 Iron · 0 XP</div>
   </div>
 
@@ -604,23 +602,20 @@
     <div class="setting-row">
       <div class="setting-info">
         <div class="setting-lbl" id="accNameLbl">الاسم الكامل</div>
-        <div class="setting-sub" id="accNameVal">Ahmed Ben Ali</div>
+        <div class="setting-sub" id="accNameVal">—</div>
       </div>
-      <button class="btn-primary" style="font-size:11px;padding:5px 14px" onclick="toast('قريباً ✨')" id="editBtn">تعديل</button>
     </div>
     <div class="setting-row">
       <div class="setting-info">
         <div class="setting-lbl" id="accEmailLbl">البريد الإلكتروني</div>
-        <div class="setting-sub" id="accEmailVal">ahmed@example.com</div>
+        <div class="setting-sub" id="accEmailVal">—</div>
       </div>
-      <button class="btn-primary" style="font-size:11px;padding:5px 14px" onclick="toast('قريباً ✨')" id="editBtn2">تعديل</button>
     </div>
     <div class="setting-row">
       <div class="setting-info">
         <div class="setting-lbl" id="accPassLbl">كلمة المرور</div>
         <div class="setting-sub" id="accPassSub">لم تتغير</div>
       </div>
-      <button class="btn-primary" style="font-size:11px;padding:5px 14px" onclick="toast('قريباً ✨')" id="changeBtn">تغيير</button>
     </div>
   </div>
   <div class="settings-section">
@@ -785,7 +780,7 @@ const PROF_T = {
     lblDesigns:'تصاميم', lblOrders:'طلبات', lblFollowers:'متابعون', lblFollowing:'متابَعون',
     publishTitle:'🚀 نشر في الكوميونيتي', caption:'وصف التصميم', tags:'التاغات',
     cancel:'إلغاء', publishNow:'🚀 نشر الآن', publishSuccess:'🎉 تم نشر تصميمك في الكوميونيتي!',
-    memberSince:'عضو منذ', back:'← العودة', settingsSaved:'✅ تم حفظ الإعدادات وطُبِّقت على جميع الصفحات',
+    memberSince:'عضو منذ', guest:'زائر', guestHint:'سجّل دخولك من المتجر لتظهر بياناتك هنا', back:'← العودة', settingsSaved:'✅ تم حفظ الإعدادات وطُبِّقت على جميع الصفحات',
     badges:['عضو جديد','أول طلب','مصمم','10 طلبات','Diamond','Premium','100 متابع','بطل A3M'],
     changeCoverSoon:'تغيير الغلاف قريباً ✨',
   },
@@ -804,7 +799,7 @@ const PROF_T = {
     lblDesigns:'Designs', lblOrders:'Orders', lblFollowers:'Followers', lblFollowing:'Following',
     publishTitle:'🚀 Publish to Community', caption:'Design Caption', tags:'Tags',
     cancel:'Cancel', publishNow:'🚀 Publish Now', publishSuccess:'🎉 Your design was published to the community!',
-    memberSince:'Member since', back:'← Back', settingsSaved:'✅ Settings saved and applied to all pages',
+    memberSince:'Member since', guest:'Guest', guestHint:'Sign in from the store to see your details here', back:'← Back', settingsSaved:'✅ Settings saved and applied to all pages',
     badges:['New Member','First Order','Designer','10 Orders','Diamond','Premium','100 Followers','A3M Champion'],
     changeCoverSoon:'Cover change coming soon ✨',
   },
@@ -823,7 +818,7 @@ const PROF_T = {
     lblDesigns:'Designs', lblOrders:'Commandes', lblFollowers:'Abonnés', lblFollowing:'Abonnements',
     publishTitle:'🚀 Publier dans la Communauté', caption:'Description du Design', tags:'Tags',
     cancel:'Annuler', publishNow:'🚀 Publier Maintenant', publishSuccess:'🎉 Votre design a été publié dans la communauté!',
-    memberSince:'Membre depuis', back:'← Retour', settingsSaved:'✅ Paramètres sauvegardés pour toutes les pages',
+    memberSince:'Membre depuis', guest:'Invité', guestHint:'Connectez-vous depuis la boutique pour voir vos informations ici', back:'← Retour', settingsSaved:'✅ Paramètres sauvegardés pour toutes les pages',
     badges:['Nouveau Membre','Première Commande','Designer','10 Commandes','Diamond','Premium','100 Abonnés','Champion A3M'],
     changeCoverSoon:'Changement de couverture bientôt ✨',
   },
@@ -882,17 +877,21 @@ function persistSettings(){
 // ════════════════════════════════
 function loadUserData(){
   try {
-    var user = JSON.parse(localStorage.getItem('a3m_user')||'{}');
-    var name = user.name || 'Ahmed Ben Ali';
-    var username = user.username || 'ahmed';
-    var email = user.email || 'ahmed@example.com';
+    var user = JSON.parse(localStorage.getItem('a3m_user')||'null') || {};
+    var t = PROF_T[_lang] || PROF_T.ar;
+    var signedIn = !!(user.uid || user.email);
+    var name = user.name || (signedIn ? String(user.email).split('@')[0] : t.guest);
+    var username = user.username || '';
+    var email = user.email || '—';
     var xp = parseInt(localStorage.getItem('a3m_xp')||'0');
+    var joinYear = user.joinDate ? new Date(user.joinDate).getFullYear() : NaN;
 
     document.getElementById('profileName').textContent = name;
-    document.getElementById('avatarLetter').textContent = name[0].toUpperCase();
-    var t = PROF_T[_lang] || PROF_T.ar;
-    document.getElementById('profileHandle').textContent =
-      '@' + username.replace('@','') + ' · ' + t.memberSince + ' 2024';
+    document.getElementById('avatarLetter').textContent = signedIn ? String(name)[0].toUpperCase() : '?';
+    document.getElementById('profileHandle').textContent = !signedIn ? t.guestHint
+      : (username ? '@' + String(username).replace('@','') : '') +
+        (isNaN(joinYear) ? '' : (username ? ' · ' : '') + t.memberSince + ' ' + joinYear);
+    document.getElementById('profileBio').textContent = user.bio || '';
 
     // XP
     var ranks=[{n:'🪨 Iron',max:100},{n:'🥉 Bronze',max:300},{n:'🥇 Gold',max:700},{n:'💎 Diamond',max:1500},{n:'⭐ Premium',max:9999}];
@@ -1178,13 +1177,15 @@ function confirmPublish(){
 // ════════════════════════════════
 //  MISC
 // ════════════════════════════════
-function changeAvatar(){
-  toast('تغيير الصورة الشخصية قريباً ✨');
-}
+// تسجيل الخروج: نقفل جلسة Firebase نفسها، مو بس الكاش على الجهاز
 function doLogout(){
-  localStorage.removeItem('a3m_user');
-  localStorage.removeItem('a3m_xp');
-  window.location.href = '../index.html';
+  var done = function(){
+    localStorage.removeItem('a3m_user');
+    localStorage.removeItem('a3m_xp');
+    window.location.href = '../index.html';
+  };
+  if (typeof window._fbSignOut === 'function') window._fbSignOut().then(done, done);
+  else done();
 }
 function toast(msg, type){
   var el = document.getElementById('toastEl');
@@ -1198,6 +1199,19 @@ function toast(msg, type){
 window.addEventListener('message', function(e){
   if(e.data && e.data.type==='a3m:publish'){
     window.openPublishFromDesigner(e.data.canvas);
+  }
+});
+</script>
+<script type="module">
+import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { firebaseConfig } from "../scripts/services/firebase-config.js";
+const auth = getAuth(getApps().length ? getApps()[0] : initializeApp(firebaseConfig));
+window._fbSignOut = () => signOut(auth);
+onAuthStateChanged(auth, (u) => {
+  if (!u && localStorage.getItem('a3m_user')) {   // الجلسة انتهت: الكاش القديم ما يمثّل أحد
+    localStorage.removeItem('a3m_user');
+    if (typeof loadUserData === 'function') loadUserData();
   }
 });
 </script>

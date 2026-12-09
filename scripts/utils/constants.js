@@ -30,14 +30,8 @@ export const CART_KEY        = 'a3m_cart';
 export const BULK_THRESHOLD  = 5000;   // دج — حد خصم الجملة
 export const BULK_RATE       = 0.20;   // 20%
 
-export const DISCOUNT_CODES = {
-  A3M10:   { pct: 10, label: 'خصم 10%'  },
-  A3M20:   { pct: 20, label: 'خصم 20%'  },
-  STUDENT: { pct: 15, label: 'خصم طلابي 15%' },
-  WELCOME: { pct: 25, label: 'خصم ترحيبي 25%' },
-  VIP50:   { pct: 50, label: 'VIP 50%'  },
-  PROMO30: { pct: 30, label: 'عرض خاص 30%' },
-};
+// أكواد الخصم ما عادت هنا (كانت مكشوفة لأي أحد يفتح الكود).
+// صارت مستندات في Firestore: discountCodes/{الكود} — انظر services/discounts.js و docs/DEPLOY.md
 
 // ── Base prices (DZD) per product type ──
 export const BASE_PRICES = {
@@ -97,6 +91,6 @@ export const XP_REWARDS = {
 if (typeof window !== 'undefined') {
   window.A3M_CONSTANTS = {
     DZD_PER_USD, CART_KEY, BULK_THRESHOLD, BULK_RATE,
-    DISCOUNT_CODES, BASE_PRICES, DESIGN_PRICING,
+    BASE_PRICES, DESIGN_PRICING,
   };
 }

@@ -140,6 +140,10 @@ button{cursor:pointer}
 .alert{border-radius:11px;padding:.7rem .9rem;margin-bottom:1rem;font-size:13px;font-weight:700;line-height:1.8}
 .alert.gold{background:rgba(212,180,92,.1);border:1px solid rgba(212,180,92,.3);color:var(--gold)}
 .alert.grey{background:rgba(148,163,184,.08);border:1px solid rgba(148,163,184,.25);color:var(--txt2)}
+.alert.red{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.35);color:#f87171}
+.alert-list{margin:.3rem 1.1rem 0;font-weight:600}
+.file-meta{font-size:11px;color:var(--txt3);font-weight:600}
+.file-kind{font-size:10px;font-weight:800;border-radius:6px;padding:1px 6px;background:var(--bg3);color:var(--txt2);white-space:nowrap}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-bottom:.8rem}
 .card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:.9rem 1rem;margin-bottom:.8rem}
 .grid2 .card{margin-bottom:0}

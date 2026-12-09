@@ -13,10 +13,15 @@ rules_version = '2';
 // ⚠️ Firestore ما يقدر يخفي حقول معيّنة من نفس المستند، فالمطبعة تقدر تقرأ الطلب كامل
 //    من ناحية تقنية، واللوحة هي اللي تخفي عنها الهاتف والأسعار.
 //
-// المرحلة 1 (الآن): الزبون يقدر ينشئ الطلب من المتصفح بشرط شكل صارم.
-// المرحلة 2 (بعد تفعيل SERVER_ORDERS=true): غيّر في match /orders:
-//      allow create: if false;
-// لأن الطلب يُنشأ حينها من Cloud Function (تتجاوز القواعد).
+// الخطة المجانية (Spark): ما فيه Cloud Functions ولا Storage، فالزبون ينشئ الطلب من
+// المتصفح، وهذي القواعد هي الحماية:
+//   • شكل الطلب صارم، والخصومات والمجموع لازم يطابقون نفس المعادلة اللي في
+//     scripts/services/discounts.js (calcTotals)، وكود الخصم لازم يكون موجود ومفعّل.
+//   • سعر كل منتج ما نقدر نتحقق منه هنا (القواعد ما فيها حلقات)، فلوحة الأدمن
+//     تقارن الأسعار بالكتالوج وتنبّه (scripts/admin/pricecheck.js).
+//   • ملفات الطلب داخل Firestore: orders/{id}/files/{fid}/parts (حد 5MB للملف).
+// لو انتقلت لخطة Blaze و SERVER_ORDERS=true: غيّر أول allow create في match /orders
+// إلى false، لأن الطلب يُنشأ حينها من Cloud Function (تتجاوز القواعد).
 // ============================================================
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -53,14 +58,81 @@ service cloud.firestore {
     function isOffice()  { return isAdmin() || role() in ['manager', 'support']; }
     function changes()   { return request.resource.data.diff(resource.data).affectedKeys(); }
     function isOwner(u)  { return signedIn() && request.auth.uid == u; }
-    // سجل الدفعات: قائمة، والخدمة ما تحذف دفعات (تضيف بس)
+    // سجل الدفعات: المالك يعدّل ويحذف، وباقي الفريق يضيف دفعة وحدة بس (ما يعدّل ولا يحذف).
+    // [] مسموح لطلب قديم ما عنده سجل (زر "سجّل الدفعات يدوي").
+    function oldPays() { return resource.data.get('payments', []); }
+    function newPays() { return request.resource.data.payments; }
+    function validPayEntry(p) {
+      return p is map
+        && p.keys().hasOnly(['id', 'amount', 'method', 'note', 'at', 'by'])
+        && p.amount is number && p.amount > 0 && p.amount <= 50000000
+        && p.get('note', '') is string && p.get('note', '').size() <= 200
+        && p.by == myEmail();
+    }
     function validPayments() {
       return !('payments' in changes())
-        || (request.resource.data.payments is list
-            && request.resource.data.payments.size() <= 100
-            && request.resource.data.payments.size() >= resource.data.get('payments', []).size());
+        || (newPays() is list
+            && ((oldPays().size() == 0 && newPays().size() == 0)
+                || (newPays().size() == oldPays().size() + 1
+                    && newPays().size() <= 100
+                    && newPays()[0:oldPays().size()] == oldPays()
+                    && validPayEntry(newPays()[oldPays().size()]))));
     }
     function validOrderId(id) { return id.matches('^A3M-[A-Z0-9-]{6,40}$'); }
+    function orderPath(id)   { return /databases/$(database)/documents/orders/$(id); }
+    function orderExists(id) { return exists(orderPath(id)); }
+    function validStatus(s)  { return s in ['pending','pending_payment','confirmed','printing','ready','shipped','delivered','cancelled','returned']; }
+
+    // ───────── طلب الزبون من صفحة الدفع ─────────
+    function validCustomer(c) {
+      return c is map
+        && c.keys().hasOnly(['name', 'phone', 'wilaya', 'city', 'address', 'notes'])
+        && c.name is string && c.name.size() > 0 && c.name.size() <= 100
+        && c.phone is string && c.phone.size() >= 9 && c.phone.size() <= 20
+        && c.get('wilaya', '') is string && c.get('wilaya', '').size() <= 60
+        && c.get('city', '') is string && c.get('city', '').size() <= 80
+        && c.address is string && c.address.size() > 0 && c.address.size() <= 400
+        && c.get('notes', '') is string && c.get('notes', '').size() <= 1000;
+    }
+    function codePath(code) { return /databases/$(database)/documents/discountCodes/$(code); }
+    // كود الخصم: موجود، مفعّل، نفس النسبة، وما انتهى (نفس usable في discounts.js)
+    function validCode(code, pct) {
+      return code.matches('^[A-Z0-9_-]{2,20}$')
+        && pct > 0 && pct <= 90
+        && exists(codePath(code))
+        && get(codePath(code)).data.get('active', false) == true
+        && get(codePath(code)).data.get('pct', 0) == pct
+        && (get(codePath(code)).data.get('expiresAt', null) == null
+            || get(codePath(code)).data.expiresAt > request.time);
+    }
+    // المجموع: نفس calcTotals في scripts/services/discounts.js و functions/index.js حرفياً
+    //   خصم الجملة = 20% لو المجموع ≥ 5000، والخصومات تتقرّب للأسفل (floor)
+    function validPricing(p) {
+      return p is map
+        && p.keys().hasOnly(['subtotal', 'bulkDiscount', 'codeDiscount', 'discountPct', 'codeUsed', 'total', 'shipping'])
+        && p.keys().hasAll(['subtotal', 'bulkDiscount', 'codeDiscount', 'discountPct', 'codeUsed', 'total', 'shipping'])
+        && p.subtotal is int && p.subtotal >= 0 && p.subtotal <= 5000000
+        && p.bulkDiscount == (p.subtotal >= 5000 ? math.floor(p.subtotal * 20 / 100.0) : 0)
+        && p.discountPct is int && p.codeUsed is string
+        && ((p.codeUsed == '' && p.discountPct == 0 && p.codeDiscount == 0)
+            || (validCode(p.codeUsed, p.discountPct)
+                && p.codeDiscount == math.floor((p.subtotal - p.bulkDiscount) * p.discountPct / 100.0)))
+        && p.total == p.subtotal - p.bulkDiscount - p.codeDiscount
+        && p.shipping == 0;
+    }
+
+    // ───────── أكواد الخصم: discountCodes/{الكود} = { active, pct, expiresAt? } ─────────
+    // الزبون يقرأ الكود بالاسم بس (ما يقدر يعرض القائمة). المالك يضيفها من Firebase Console.
+    match /discountCodes/{code} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && code.matches('^[A-Z0-9_-]{2,20}$')
+        && request.resource.data.keys().hasOnly(['active', 'pct', 'expiresAt', 'note'])
+        && request.resource.data.active is bool
+        && request.resource.data.pct is int && request.resource.data.pct > 0 && request.resource.data.pct <= 90;
+      allow delete: if isAdmin();
+    }
 
     // ───────── المستخدمون ─────────
     // الحقول الحساسة (xp, followers, sold, designs ...) لا يكتبها المتصفح أبداً
@@ -95,24 +167,32 @@ service cloud.firestore {
       allow list: if isStaff()
                   || (signedIn() && resource.data.userId == request.auth.uid);
 
-      // المرحلة 1: إنشاء بشكل صارم. (المرحلة 2: اجعلها false)
+      // طلب الزبون (pages/checkout.html): شكل صارم + حساب المجموع والخصم.
+      // (لو SERVER_ORDERS=true على خطة Blaze: اجعلها false)
       allow create: if validOrderId(orderId)
         && request.resource.data.keys().hasOnly(
-             ['id','status','createdAt','customer','payment','cart','pricing','statusHistory','userId'])
+             ['id','status','createdAt','customer','payment','cart','pricing','statusHistory','userId','filesExpected'])
+        && request.resource.data.keys().hasAll(
+             ['id','status','createdAt','customer','payment','cart','pricing','statusHistory'])
         && request.resource.data.id == orderId
         && request.resource.data.status == 'pending'
-        && request.resource.data.customer is map
-        && request.resource.data.customer.name is string
-        && request.resource.data.customer.name.size() <= 100
-        && request.resource.data.customer.phone is string
-        && request.resource.data.customer.phone.size() <= 20
-        && request.resource.data.customer.address is string
-        && request.resource.data.customer.address.size() <= 400
+        && request.resource.data.createdAt == request.time
+        && validCustomer(request.resource.data.customer)
+        && request.resource.data.payment is map
+        && request.resource.data.payment.keys().hasOnly(['method', 'status'])
+        && request.resource.data.payment.method in ['cod', 'ccp']
+        && request.resource.data.payment.status == 'pending'
         && request.resource.data.cart is list
         && request.resource.data.cart.size() >= 1 && request.resource.data.cart.size() <= 40
-        && request.resource.data.pricing.total is number
-        && request.resource.data.pricing.total >= 0
-        && request.resource.data.pricing.total <= 5000000
+        && validPricing(request.resource.data.pricing)
+        && request.resource.data.statusHistory is list
+        && request.resource.data.statusHistory.size() == 1
+        && request.resource.data.statusHistory[0] is map
+        && request.resource.data.statusHistory[0].keys().hasOnly(['status', 'at'])
+        && request.resource.data.statusHistory[0].status == 'pending'
+        && (!('filesExpected' in request.resource.data)
+            || (request.resource.data.filesExpected is int
+                && request.resource.data.filesExpected >= 0 && request.resource.data.filesExpected <= 20))
         && (!('userId' in request.resource.data)
             || request.resource.data.userId == null
             || (signedIn() && request.resource.data.userId == request.auth.uid));
@@ -136,9 +216,15 @@ service cloud.firestore {
 
       // التعديل حسب الرتبة، والحذف النهائي للمالك بس
       // assignedTo = إيميل العامل الماسك الطلب (الخدمة تعيّن أي أحد، المطبعة تمسكه لنفسها بس)
-      allow update: if ((isAdmin() || role() == 'manager') && validDesign())
+      // المالك: أي شي. المدير: ما يعدّل الأسعار ولا المنتجات ولا بيانات الزبون، والدفعات يضيف بس.
+      allow update: if (isAdmin() && validDesign())
+        || (role() == 'manager'
+            && changes().hasOnly(['status', 'statusHistory', 'updatedAt', 'adminNote', 'adminUnread', 'assignedTo', 'assignedAt', 'payments', 'design', 'archived'])
+            && validStatus(request.resource.data.get('status', 'pending'))
+            && validPayments() && validDesign())
         || (role() == 'support'
             && changes().hasOnly(['status', 'statusHistory', 'updatedAt', 'adminNote', 'adminUnread', 'assignedTo', 'assignedAt', 'payments', 'design'])
+            && validStatus(request.resource.data.get('status', 'pending'))
             && validPayments() && validDesign())
         || (role() == 'production'
             && changes().hasOnly(['status', 'statusHistory', 'updatedAt'])
@@ -160,22 +246,63 @@ service cloud.firestore {
       match /messages/{msgId} {
         allow get, list: if validOrderId(orderId) || isOffice();
 
+        // الزبون: نص، أو ملف مرفوع لنفس الطلب (fileId = رقم الملف في orders/{id}/files)
         allow create:
           if isOffice()
           || (request.resource.data.role == 'customer'
-              && exists(/databases/$(database)/documents/orders/$(orderId))
+              && validOrderId(orderId)
+              && orderExists(orderId)
               && request.resource.data.keys().hasOnly(
-                   ['text','role','createdAt','read','fileUrl','fileType'])
+                   ['text','role','createdAt','read','fileId','fileType'])
               && request.resource.data.text is string
               && request.resource.data.text.size() <= 2000
               && request.resource.data.createdAt == request.time
               && request.resource.data.read == false
-              && (!('fileUrl' in request.resource.data)
-                  || (request.resource.data.fileUrl is string
-                      && request.resource.data.fileUrl.size() < 1500
-                      && request.resource.data.fileUrl.matches('^https://firebasestorage\\.googleapis\\.com/.*'))));
+              && (!('fileId' in request.resource.data)
+                  || (request.resource.data.fileId is string
+                      && request.resource.data.fileId.matches('^[A-Za-z0-9]{1,40}$')
+                      && exists(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId))
+                      && request.resource.data.get('fileType', '') in ['image', 'file'])));
 
         allow update, delete: if isAdmin();
+      }
+
+      // ───────── ملفات الطلب (داخل Firestore، الخطة المجانية ما فيها Storage) ─────────
+      // services/order-files.js: الأجزاء أولاً (parts/000..005، كل جزء ≤ 900KB) ثم الوصف.
+      // بعد ما ينكتب الوصف ما ينضاف ولا يتعدّل جزء، فالملف الموجود كامل وما يتغيّر.
+      // الزبون: ملفه من صفحة الدفع (design) وملفات المصمم (print/source) ومرفقات الشات.
+      // الفريق: مرفقات الشات باسمه. القراءة: بمعرّف الطلب + معرّف الملف، أو الفريق.
+      match /files/{fileId} {
+        allow get: if validOrderId(orderId) || isStaff();
+        allow list: if isStaff();
+        allow create: if validOrderId(orderId)
+          && orderExists(orderId)
+          && request.resource.data.keys().hasOnly(['name', 'type', 'size', 'parts', 'kind', 'by', 'at', 'item', 'face', 'dpi'])
+          && request.resource.data.keys().hasAll(['name', 'type', 'size', 'parts', 'kind', 'by', 'at'])
+          && request.resource.data.at == request.time
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+          && request.resource.data.type is string && request.resource.data.type.size() <= 100
+          && !request.resource.data.type.matches('(?i).*(html|svg|javascript|xml).*')
+          && request.resource.data.size is int && request.resource.data.size > 0 && request.resource.data.size <= 5242880
+          && request.resource.data.parts is int && request.resource.data.parts >= 1 && request.resource.data.parts <= 6
+          && request.resource.data.get('item', '') is string && request.resource.data.get('item', '').size() <= 60
+          && request.resource.data.get('face', '') is string && request.resource.data.get('face', '').size() <= 20
+          && request.resource.data.get('dpi', 0) is int && request.resource.data.get('dpi', 0) <= 1200
+          && ((request.resource.data.by == 'customer' && request.resource.data.kind in ['design', 'print', 'source', 'chat'])
+              || (isStaff() && request.resource.data.by == myEmail() && request.resource.data.kind == 'chat'));
+        allow delete: if isAdmin() || role() == 'manager';
+
+        match /parts/{part} {
+          allow get, list: if validOrderId(orderId) || isStaff();
+          allow create: if validOrderId(orderId)
+            && part.matches('^00[0-5]$')
+            && orderExists(orderId)
+            && !exists(/databases/$(database)/documents/orders/$(orderId)/files/$(fileId))
+            && request.resource.data.keys().hasOnly(['data'])
+            && request.resource.data.data is bytes
+            && request.resource.data.data.size() <= 921600;
+          allow delete: if isAdmin() || role() == 'manager';
+        }
       }
 
       // ───────── بروفات التصميم والملف النهائي (داخل Firestore، حد 5MB، أجزاء ≤ 900KB) ─────────

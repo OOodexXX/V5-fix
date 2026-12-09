@@ -167,7 +167,8 @@ exports.placeOrder = onCall(CALL_OPTS, async (req) => {
   await rateLimit("order-phone:" + customer.phone, 5, 60 * 60 * 1000);
 
   const subtotal = lines.reduce((s, l) => s + l.unit * l.qty, 0);
-  const bulkDiscount = subtotal >= C.BULK_THRESHOLD ? Math.round(subtotal * C.BULK_RATE) : 0;
+  // نفس calcTotals في scripts/services/discounts.js و validPricing في firestore.rules: الخصم يتقرّب للأسفل
+  const bulkDiscount = subtotal >= C.BULK_THRESHOLD ? Math.floor(subtotal * Math.round(C.BULK_RATE * 100) / 100) : 0;
   const afterBulk = subtotal - bulkDiscount;
 
   const code = String(data.discountCode || "").trim().toUpperCase();
@@ -187,7 +188,7 @@ exports.placeOrder = onCall(CALL_OPTS, async (req) => {
         throw new HttpsError("failed-precondition", "كود الخصم غير صالح أو منتهي");
       }
     }
-    const codeDiscount = Math.round(afterBulk * pct / 100);
+    const codeDiscount = Math.floor(afterBulk * pct / 100);
     const total = afterBulk - codeDiscount;
     const pricing = { subtotal, bulkDiscount, codeDiscount, discountPct: pct, codeUsed, total, shipping: 0 };
 

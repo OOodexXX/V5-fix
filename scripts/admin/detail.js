@@ -16,6 +16,7 @@ import { PRODUCTION_STATUSES } from "./roles.js";
 import { printOrder } from "./print.js";
 import { tr } from "./i18n.js";
 import { designOrderCard } from "./design.js";
+import { priceCheckBox } from "./pricecheck.js";
 
 const PAY = {
   cash:     { label: tr("💵 نقداً في المحل") },
@@ -79,10 +80,10 @@ export function renderDetail(order, goChat) {
 
   // ─ المنتجات
   const items = (order.cart || []).map((it) => {
-    const img = safeUrl(it.image || it.preview || it.previewUrl);
-    const thumb = img
-      ? h("img", { class: "thumb", src: img, alt: "", loading: "lazy" })
-      : h("span", { class: "thumb" }, it.emoji || "📦");
+    const img = thumbUrl(it.imgUrl || it.image || it.preview || it.previewUrl);
+    let thumb;
+    if (img) { thumb = h("img", { class: "thumb", alt: "", loading: "lazy" }); thumb.src = img; }
+    else thumb = h("span", { class: "thumb" }, it.emoji || "📦");
     const sub = [it.size && tr("المقاس: {0}", it.size), it.color && tr("اللون: {0}", it.color), it.printType && tr("الطباعة: {0}", it.printType), it.details]
       .filter(Boolean).join(" · ");
     const qty = Number(it.qty) || 1;
@@ -96,19 +97,8 @@ export function renderDetail(order, goChat) {
       h("thead", {}, h("tr", {}, h("th", {}, tr("المنتج")), h("th", { class: "num" }, tr("الكمية")), can.seeMoney() ? h("th", { class: "num" }, tr("السعر")) : null)),
       h("tbody", {}, items.length ? items : h("tr", {}, h("td", { colspan: "3", class: "muted" }, tr("ما فيه منتجات"))))));
 
-  // ─ ملفات التصميم
-  const files = [];
-  (order.cart || []).forEach((it) => {
-    const url = safeUrl(it.designUrl || it.designFile || it.fileUrl);
-    if (url) files.push({ url, name: it.designName || it.fileName || tr("{0} — تصميم", it.name || tr("منتج")) });
-  });
-  const orderFile = safeUrl(order.designFileUrl);
-  if (orderFile) files.push({ url: orderFile, name: order.designFileName || tr("ملف التصميم") });
-  const designs = h("div", { class: "card" }, h("div", { class: "card-ttl" }, tr("🎨 ملفات التصميم")),
-    files.length
-      ? files.map((f) => h("div", { class: "file-row" }, h("span", {}, "🎨"), h("span", { class: "file-name" }, f.name),
-          h("a", { class: "link-btn", href: f.url, target: "_blank", rel: "noopener", download: f.name }, tr("⬇️ تحميل"))))
-      : h("div", { class: "muted" }, tr("ما رفع الزبون ملفات تصميم.")));
+  // ─ ملفات الطلب (داخل Firestore، تتحدّث مباشرة)
+  const designs = filesCard(order);
 
   // ─ ملاحظة داخلية (ما يشوفها الزبون)
   const note = h("textarea", { class: "input note-area", placeholder: tr("ملاحظة لك أو للفريق، الزبون ما يشوفها"), maxlength: "1000" });
@@ -160,6 +150,7 @@ export function renderDetail(order, goChat) {
       : btn("danger", tr("🗄️ أرشفة"), () => archive(order, true)));
 
   clear(pane, head, alerts,
+    can.seeMoney() ? priceCheckBox(order) : null,
     can.seeMoney() ? h("div", { class: "grid2" }, customer, payment) : customer,
     can.seeMoney() ? renderPayments(order) : null,
     assignCard, designOrderCard(order), products, designs, actions,
@@ -245,7 +236,8 @@ function renderPayments(order) {
   const log = hasPaymentLog(order) ? order.payments : null;
   const lost = isLost(order);
   const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 100;
-  const canRemove = state.role === "owner" || state.role === "manager";
+  // حذف دفعة للمالك بس (firestore.rules: غيره يضيف دفعات بس، ما يحذف ولا يعدّل)
+  const canRemove = state.role === "owner";
 
   const summary = h("div", { class: "pay-sum" },
     h("div", { class: "pay-box" }, h("div", { class: "pay-num" }, money(total)), h("div", { class: "pay-lbl" }, tr("الإجمالي"))),
@@ -317,4 +309,104 @@ function groupsRow(order) {
   if (!groups.length) return null;
   return row(tr("المجموعة"), h("span", { class: "tags" }, groups.map((g) =>
     h("button", { type: "button", class: "tag group tag-link", title: tr("ملف المجموعة"), onclick: () => state.openGroup?.(g) }, "👥 " + g))));
+}
+
+// ───── صور المنتجات في الطلب ─────
+// صورة التصميم المصغّرة (data:image من المصمم)، أو مسار صورة المنتج من الكتالوج، أو https
+function thumbUrl(u) {
+  const s = String(u ?? "").trim();
+  if (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(s)) return s;
+  if (/^(assets\/[\w\-./]+)\.(webp|png|jpe?g|gif)$/i.test(s) && !s.includes("..")) return "/" + s;
+  return safeUrl(s);
+}
+
+// ───── ملفات الطلب: orders/{id}/files (+ روابط الطلبات القديمة) ─────
+const KIND = {
+  design: { icon: "🎨", label: tr("ملف الزبون") },
+  print:  { icon: "🖨️", label: tr("ملف طباعة") },
+  source: { icon: "🧩", label: tr("مشروع التصميم (افتحه بزر «فتح» في المصمم)") },
+  chat:   { icon: "💬", label: tr("من المحادثة") },
+};
+let filesWatch = { id: null, unsub: null, list: null, err: null };
+function watchFiles(orderId) {
+  if (filesWatch.id === orderId) return;
+  filesWatch.unsub?.();
+  const w = { id: orderId, unsub: null, list: null, err: null };
+  filesWatch = w;
+  w.unsub = data.watchOrderFiles(orderId,
+    (list) => { w.list = list; w.err = null; refreshFiles(w); },
+    (e) => { w.err = e; refreshFiles(w); });
+}
+function refreshFiles(w) {
+  const el = document.getElementById("filesCard");
+  const o = state.byId.get(w.id);
+  if (filesWatch === w && el && o && el.dataset.order === o.id) el.replaceWith(filesCard(o));
+}
+const sizeTxt = (n) => !n ? "" : n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1024 / 1024).toFixed(1) + " MB";
+
+function fileRow(order, f) {
+  const k = KIND[f.kind] || { icon: "📎", label: f.kind || "" };
+  const meta = [k.label, f.face ? tr("وجه: {0}", f.face) : "", f.dpi ? f.dpi + " DPI" : "", sizeTxt(f.size),
+    f.by && f.by !== "customer" ? nameOf(f.by) : ""].filter(Boolean).join(" · ");
+  const low = f.kind === "print" && f.dpi && f.dpi < 150;
+  const btn = h("button", { type: "button", class: "link-btn" }, tr("⬇️ تحميل"));
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    try {
+      const r = await data.orderFileLink(order.id, f.id);
+      const a = h("a", { download: r.name || f.name || "file" });
+      a.href = r.url;
+      document.body.append(a); a.click(); a.remove();
+    } catch (e) { toast(tr("ما قدرت أحمّل الملف"), errMsg(e), true); }
+    btn.disabled = false;
+  });
+  return h("div", { class: "file-row" }, h("span", {}, k.icon),
+    h("span", { class: "file-name" }, f.name || tr("ملف"),
+      h("div", { class: "file-meta" }, meta),
+      low ? h("div", { class: "file-meta" }, tr("⚠️ دقة منخفضة (الملف كان كبير). افتح مشروع التصميم في المصمم وصدّره 300 DPI، أو اطلب الأصل من الزبون.")) : null),
+    btn);
+}
+
+function filesCard(order) {
+  watchFiles(order.id);
+  const w = filesWatch;
+  // طلبات قديمة: روابط Storage
+  const legacy = [];
+  (order.cart || []).forEach((it) => {
+    const url = safeUrl(it.designUrl || it.designFile || it.fileUrl);
+    if (url) legacy.push({ url, name: it.designName || it.fileName || tr("{0} — تصميم", it.name || tr("منتج")) });
+  });
+  const orderFile = safeUrl(order.designFileUrl);
+  if (orderFile) legacy.push({ url: orderFile, name: order.designFileName || tr("ملف التصميم") });
+
+  const list = w.list || [];
+  const got = list.filter((f) => f.kind !== "chat").length;
+  const expected = Number(order.filesExpected) || 0;
+  const rows = [
+    ...list.map((f) => fileRow(order, f)),
+    ...legacy.map((f) => h("div", { class: "file-row" }, h("span", {}, "🎨"), h("span", { class: "file-name" }, f.name),
+      h("a", { class: "link-btn", href: f.url, target: "_blank", rel: "noopener", download: f.name }, tr("⬇️ تحميل")))),
+  ];
+
+  // تفضية المساحة: Firestore المجاني 1GB للمشروع كله، فملفات الطلبات المنتهية تنحذف
+  const done = ["delivered", "cancelled", "returned"].includes(statusOf(order)) || order.archived;
+  let clean = null;
+  if (list.length && can.archive() && done) {
+    clean = h("button", { type: "button", class: "btn sec small" }, tr("🗑️ احذف الملفات (يفضّي مساحة)"));
+    clean.addEventListener("click", async () => {
+      if (!(await confirmBox(tr("حذف ملفات الطلب"), tr("تحذف {0} ملف من الطلب {1}؟ ما ترجع بعد الحذف.", list.length, order.id), tr("احذف")))) return;
+      clean.disabled = true;
+      try { await data.deleteOrderFiles(order.id); toast(tr("انحذفت ملفات الطلب")); }
+      catch (err) { toast(tr("ما انحذفت"), errMsg(err), true); clean.disabled = false; }
+    });
+  }
+
+  return h("div", { class: "card", id: "filesCard", dataset: { order: order.id } },
+    h("div", { class: "card-ttl" }, tr("📁 ملفات الطلب")),
+    w.list && expected > got ? h("div", { class: "alert gold" },
+      tr("⚠️ كان المفروض يوصل {0} ملف مع الطلب، ووصل {1}. اطلب الناقص من الزبون في المحادثة.", expected, got)) : null,
+    w.err ? h("div", { class: "muted" }, tr("ما قدرت أحمّل الملفات: "), errMsg(w.err)) : null,
+    !w.list && !w.err ? h("div", { class: "muted" }, tr("جاري تحميل الملفات…")) : null,
+    rows.length ? rows : w.list ? h("div", { class: "muted" }, tr("ما فيه ملفات لهذا الطلب.")) : null,
+    clean ? h("div", { class: "actions" }, clean) : null);
 }

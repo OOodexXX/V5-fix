@@ -3,23 +3,24 @@
 // ============================================================
 
 import {
-  DISCOUNT_CODES, BULK_THRESHOLD, BULK_RATE,
+  BULK_THRESHOLD, BULK_RATE,
   BASE_PRICES, DESIGN_PRICING,
 } from '../utils/constants.js';
 
 // ─────────────────────────────────────────────
 //  1. Discount codes
 // ─────────────────────────────────────────────
-export function validateDiscountCode(code) {
-  if (!code) return null;
-  return DISCOUNT_CODES[code.trim().toUpperCase()] || null;
+// ما فيه أكواد محلية: الكود يتحقق منه من Firestore (services/discounts.js → checkDiscountCode).
+// هذي الدالة باقية عشان pricing-engine.js، وترجع null دايماً.
+export function validateDiscountCode() {
+  return null;
 }
 
 // ─────────────────────────────────────────────
-//  2. Bulk discount
+//  2. Bulk discount (نفس معادلة services/discounts.js و firestore.rules: تقريب للأسفل)
 // ─────────────────────────────────────────────
 export function calcBulkDiscount(subtotal) {
-  return subtotal >= BULK_THRESHOLD ? Math.round(subtotal * BULK_RATE) : 0;
+  return subtotal >= BULK_THRESHOLD ? Math.floor(subtotal * Math.round(BULK_RATE * 100) / 100) : 0;
 }
 
 // ─────────────────────────────────────────────
@@ -86,7 +87,7 @@ export function extractDesignOpts(productType = 'default') {
   return { productType, colorCount, printAreaCm2, hasImages, hasText, layerCount };
 }
 
-export { DISCOUNT_CODES, BULK_THRESHOLD, BULK_RATE, BASE_PRICES, DESIGN_PRICING };
+export { BULK_THRESHOLD, BULK_RATE, BASE_PRICES, DESIGN_PRICING };
 
 if (typeof window !== 'undefined') {
   window.validateDiscountCode = validateDiscountCode;

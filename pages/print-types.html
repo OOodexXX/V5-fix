@@ -86,6 +86,9 @@
     
     /* Card Image Preview */
     .card-image{width:100%;height:200px;overflow:hidden;position:relative;}
+    .card-image.no-img{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--card),var(--bg2));}
+    .card-image.no-img::before{content:attr(data-icon);font-size:4rem;opacity:.85;}
+    .lb-ph{display:flex;align-items:center;justify-content:center;font-size:5rem;background:linear-gradient(135deg,var(--card),var(--bg2));}
     .card-image img{width:100%;height:100%;object-fit:cover;transition:transform .4s ease;}
     .type-card:hover .card-image img{transform:scale(1.06);}
     .card-image-overlay{position:absolute;inset:0;background:linear-gradient(to bottom,transparent 40%,rgba(20,29,46,.95));pointer-events:none;}
@@ -458,7 +461,7 @@ const CARD_IMAGES = [
   '../assets/images/print_tipes/Vinyl_Cutting.webp',          // 5 Vinyl
   '../assets/images/print_tipes/UV_Printing.webp',            // 6 UV
   '../assets/images/print_tipes/Laser_Engraving.webp',        // 7 Laser
-  '../assets/images/print_tipes/Screen_Printing.webp',        // 8 Offset (fallback)
+  null,                                                       // 8 Offset: ما عندنا صورة له، نعرض أيقونته (مو صورة طباعة الشاشة)
 ];
 
 // ══════════════════════════════════════════
@@ -779,8 +782,8 @@ function renderGrid(lang) {
     const cons = d.cons.map(c => `<div class="con">${c}</div>`).join('');
     return `
       <div class="type-card" data-cat="${card.cat}" data-idx="${idx}" ${hide} onclick="openLightbox(${idx})">
-        <div class="card-image">
-          <img src="${imgFile}" alt="${d.title}" loading="lazy" onerror="this.style.display='none'"/>
+        <div class="card-image${imgFile ? '' : ' no-img'}" data-icon="${card.icon}">
+          ${imgFile ? `<img src="${imgFile}" alt="${d.title}" loading="lazy" onerror="this.parentNode.classList.add('no-img');this.remove()"/>` : ''}
           <div class="card-image-overlay"></div>
           <div class="card-image-badge">${badgeHTML(card.badge, lang)}</div>
           <div class="card-click-hint">🔍 ${t.clickHint}</div>
@@ -834,7 +837,7 @@ function openLightbox(idx) {
 
   document.getElementById('lbContent').innerHTML = `
     <div style="position:relative">
-      <img class="lb-image" src="${imgFile}" alt="${d.title}" onerror="this.style.height='120px';this.style.background='var(--card)'"/>
+      ${imgFile ? `<img class="lb-image" src="${imgFile}" alt="${d.title}" onerror="this.style.height='120px';this.style.background='var(--card)'"/>` : `<div class="lb-image lb-ph">${card.icon}</div>`}
       <div class="lb-image-overlay"></div>
     </div>
     <div class="lb-body">

@@ -306,18 +306,15 @@ function getOrder() {
   var ref = new URLSearchParams(window.location.search).get('ref');
   var order = null;
   try {
-    var last = localStorage.getItem('a3m_last_order');
-    if (last) order = JSON.parse(last);
-    // If URL ref doesn't match, search in history
-    if (ref && order && order.id !== ref) {
-      var history = JSON.parse(localStorage.getItem('a3m_orders')||'[]');
-      var found = history.find(function(o){ return o.id===ref; });
-      if (found) order = found;
-    }
-    // If no saved order but we have a ref, construct minimal one
-    if (!order && ref) { order = { id: ref }; }
+    var last = JSON.parse(localStorage.getItem('a3m_last_order') || 'null');
+    if (!ref) return last;
+    // نعرض بيانات الطلب اللي في الرابط بس، مو آخر طلب قديم على الجهاز
+    if (last && last.id === ref) return last;
+    var history = JSON.parse(localStorage.getItem('a3m_orders') || '[]');
+    order = history.find(function(o){ return o && o.id === ref; }) || null;
   } catch(e) {}
-  return order;
+  // ما لقينا تفاصيله على هذا الجهاز: نعرض الرقم بس
+  return order || (ref ? { id: ref } : null);
 }
 
 // ── Render order details ──
@@ -349,9 +346,9 @@ function renderOrderDetails(order) {
   if (c.address) rows.push({ lbl: LABELS[lang].address, val: c.address });
   if (order.payment) rows.push({ lbl: LABELS[lang].payment, val: order.payment.method==='cod' ? LABELS[lang].cod : order.payment.method==='ccp' ? LABELS[lang].ccp : LABELS[lang].bank });
   if (p.subtotal !== undefined) {
-    if (p.bulkDiscount)  rows.push({ lbl: LABELS[lang].bulkDisc, val: '− '+p.bulkDiscount.toLocaleString()+' دج', green: true });
-    if (p.codeDiscount)  rows.push({ lbl: LABELS[lang].codeDisc + ' ('+p.discountPct+'%)', val: '− '+p.codeDiscount.toLocaleString()+' دج', green: true });
-    rows.push({ lbl: LABELS[lang].total, val: p.total.toLocaleString()+' دج', big: true });
+    if (p.bulkDiscount)  rows.push({ lbl: LABELS[lang].bulkDisc, val: '− '+Number(p.bulkDiscount).toLocaleString()+' دج', green: true });
+    if (p.codeDiscount)  rows.push({ lbl: LABELS[lang].codeDisc + ' ('+Number(p.discountPct||0)+'%)', val: '− '+Number(p.codeDiscount).toLocaleString()+' دج', green: true });
+    rows.push({ lbl: LABELS[lang].total, val: Number(p.total||0).toLocaleString()+' دج', big: true });
   }
 
   if (!rows.length && !order.customer) {
@@ -360,9 +357,9 @@ function renderOrderDetails(order) {
 
   details.innerHTML = rows.map(function(r) {
     return '<div class="suc-details-row">' +
-      '<span class="suc-details-lbl">' + r.lbl + '</span>' +
+      '<span class="suc-details-lbl">' + esc(r.lbl) + '</span>' +
       '<span class="' + (r.big ? 'suc-details-price' : 'suc-details-val') + '" ' +
-        (r.green ? 'style="color:#4ade80"' : '') + '>' + r.val + '</span>' +
+        (r.green ? 'style="color:#4ade80"' : '') + '>' + esc(r.val) + '</span>' +
     '</div>';
   }).join('');
 
@@ -373,6 +370,8 @@ function renderOrderDetails(order) {
   var waBtn = document.getElementById('sucWaBtn');
   if (waBtn) waBtn.href = 'https://wa.me/213550901872?text=' + encodeURIComponent(waMsg);
 }
+
+function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
 var LABELS = {
   ar: { name:'الاسم', phone:'الهاتف', wilaya:'الولاية', address:'العنوان', payment:'الدفع', cod:'الدفع عند الاستلام', ccp:'بريد موب / CCP', bank:'تحويل بنكي', bulkDisc:'خصم الجملة', codeDisc:'كود الخصم', total:'الإجمالي الكلي' },
