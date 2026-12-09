@@ -370,18 +370,36 @@ export async function createManualOrder(order, { at = null, assignToMe = false, 
   const when = at ? Timestamp.fromDate(at) : serverTimestamp();
   const history = [{ status: order.status, note: tr("طلب يدوي"), by, at: at ? Timestamp.fromDate(at) : Timestamp.now() }];
   if (assignToMe) history.push({ status: "assigned", note: by, by, at: Timestamp.now() });
-  await setDoc(doc(db, "orders", order.id), {
-    ...order,
+
+  const { customer, pricing, cart: items, ...publicOrder } = order;
+  const orderRef = doc(db, "orders", order.id);
+  const privateRef = doc(db, "orderPrivate", order.id);
+  const batch = writeBatch(db);
+
+  batch.set(orderRef, {
+    ...publicOrder,
+    cart: (items || []).map((line) => {
+      const clean = { ...line };
+      delete clean.price;
+      return clean;
+    }),
     source: "manual", createdBy: by, userId: null,
     createdAt: when, updatedAt: serverTimestamp(),
     statusHistory: history,
     ...(assignToMe ? { assignedTo: by, assignedAt: serverTimestamp() } : {}),
-    // سجل الدفعات يبدأ من أول يوم (حتى لو فاضي) عشان "كم دفع / كم باقي" يكون دقيق
     payments: paidNow > 0 ? [{
       id: Date.now().toString(36), amount: Math.round(Number(paidNow) * 100) / 100, method: order.payment?.method || "",
       note: tr("عند الطلب"), at: at ? Timestamp.fromDate(at) : Timestamp.now(), by,
     }] : [],
   });
+  batch.set(privateRef, {
+    uid: null,
+    customer: customer || {},
+    pricing: pricing || {},
+    linePrices: (items || []).map((line) => ({ id: String(line.id || ""), price: Number(line.price) || 0, qty: Number(line.qty) || 1 })),
+    createdAt: serverTimestamp(),
+  });
+  await batch.commit();
   return order.id;
 }
 
