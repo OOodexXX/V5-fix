@@ -115,6 +115,17 @@ export function setOrderStatus(orderId, status, note) {
   });
 }
 
+/** Only the owner/manager may explicitly approve a customer's submitted price. */
+export function reviewOrderPrice(orderId, note = "") {
+  return updateDoc(doc(db, "orders", orderId), {
+    priceReviewed: true,
+    priceReviewBy: currentEmail().toLowerCase(),
+    priceReviewAt: serverTimestamp(),
+    priceReviewNote: String(note || "").trim().slice(0, 500),
+    updatedAt: serverTimestamp(),
+  });
+}
+
 export function setOrderNote(orderId, adminNote) {
   return updateDoc(doc(db, "orders", orderId), { adminNote, updatedAt: serverTimestamp() });
 }
