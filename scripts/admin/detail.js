@@ -38,7 +38,8 @@ export function renderDetail(order, goChat) {
   // ─ الرأس + تغيير الحالة
   const needsPriceReview = order.source !== "manual" && !order.priceReviewed;
   const allowed = can.statuses(STATUSES, status).filter((item) =>
-    !(needsPriceReview && ["pending", "pending_payment"].includes(status) && item.id === "confirmed"));
+    !(needsPriceReview && ["pending", "pending_payment"].includes(status)
+      && ["confirmed", "printing", "ready", "shipped", "delivered"].includes(item.id)));
   const select = allowed.length && !order.archived ? h("select", { class: "select", "aria-label": tr("تغيير الحالة") },
     allowed.map((s) => h("option", { value: s.id, selected: s.id === status }, `${s.icon} ${s.label}`))) : null;
   select?.addEventListener("change", () => changeStatus(order, select.value, select));
