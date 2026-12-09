@@ -168,7 +168,7 @@ function listenOrders() {
   }, (err) => {
     console.error("orders:", err);
     clear($("orders"), h("div", { class: "empty error" }, tr("❌ ما قدرت أحمّل الطلبات"), h("br"), errMsg(err)));
-  });
+  }, can.seeContact());
 }
 
 function refreshAll() {
