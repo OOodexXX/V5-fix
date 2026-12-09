@@ -49,9 +49,10 @@ async function main() {
       const existing = privateSnap.exists ? privateSnap.data() : {};
       const cart = Array.isArray(order.cart) ? order.cart : [];
       const hasLinePrices = cart.some((line) => Object.prototype.hasOwnProperty.call(line || {}, "price"));
+      const hasPayments = Array.isArray(order.payments);
       const hasLegacyPrivate = Object.prototype.hasOwnProperty.call(order, "customer")
         || Object.prototype.hasOwnProperty.call(order, "pricing")
-        || hasLinePrices;
+        || hasLinePrices || hasPayments;
       if (!hasLegacyPrivate && privateSnap.exists) return null;
       if (!hasLegacyPrivate && !existing.customer && !existing.pricing) return null;
 
@@ -66,7 +67,8 @@ async function main() {
           customer: order.customer || existing.customer || {},
           pricing: order.pricing || existing.pricing || {},
           linePrices,
-          payments: order.payments || existing.payments || [],
+          ...(Array.isArray(order.payments) ? { payments: order.payments }
+            : Array.isArray(existing.payments) ? { payments: existing.payments } : {}),
           createdAt: order.createdAt || existing.createdAt || FieldValue.serverTimestamp(),
           migratedAt: FieldValue.serverTimestamp(),
         },
