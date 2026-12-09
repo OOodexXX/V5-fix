@@ -36,7 +36,9 @@ export function renderDetail(order, goChat) {
   const wa = waNumber(phone);
 
   // ─ الرأس + تغيير الحالة
-  const allowed = can.statuses(STATUSES, status);
+  const needsPriceReview = order.source !== "manual" && !order.priceReviewed;
+  const allowed = can.statuses(STATUSES, status).filter((item) =>
+    !(needsPriceReview && ["pending", "pending_payment"].includes(status) && item.id === "confirmed"));
   const select = allowed.length && !order.archived ? h("select", { class: "select", "aria-label": tr("تغيير الحالة") },
     allowed.map((s) => h("option", { value: s.id, selected: s.id === status }, `${s.icon} ${s.label}`))) : null;
   select?.addEventListener("change", () => changeStatus(order, select.value, select));
@@ -131,6 +133,22 @@ export function renderDetail(order, goChat) {
 
   // ─ الأزرار
   const btn = (cls, label, fn, extra) => h("button", { type: "button", class: "btn " + cls, onclick: fn, ...extra }, label);
+  const priceReviewCard = can.reviewPrice() && needsPriceReview && !order.archived
+    ? h("div", { class: "card" },
+        h("div", { class: "card-ttl" }, tr("🧾 مراجعة السعر قبل التأكيد")),
+        h("p", { class: "muted" }, tr("راجع تحذيرات الكتالوج أعلاه، تفاصيل التصميم، الكمية والسعر النهائي. لا تؤكد الطلب قبل التحقق من أن المبلغ صحيح.")),
+        btn("green", tr("✅ أؤكد أنني راجعت السعر"), async (e) => {
+          const b = e.currentTarget;
+          b.disabled = true;
+          try {
+            await data.reviewOrderPrice(order.id, "تمت مراجعة سعر الطلب يدوياً من لوحة الإدارة.");
+            toast(tr("✅ تم تسجيل مراجعة السعر. يمكنك الآن تأكيد الطلب."));
+          } catch (error) {
+            toast(tr("تعذّرت مراجعة السعر"), errMsg(error), true);
+            b.disabled = false;
+          }
+        }))
+    : null;
   const actions = h("div", { class: "actions" },
     status === "pending" && !order.archived && can.chat()
       ? btn("green", tr("📞 تم التأكيد بالهاتف"), () => changeStatus(order, "confirmed", null, tr("تأكيد بالهاتف"))) : null,
@@ -151,6 +169,7 @@ export function renderDetail(order, goChat) {
 
   clear(pane, head, alerts,
     can.seeMoney() ? priceCheckBox(order) : null,
+    priceReviewCard,
     can.seeMoney() ? h("div", { class: "grid2" }, customer, payment) : customer,
     can.seeMoney() ? renderPayments(order) : null,
     assignCard, designOrderCard(order), products, designs, actions,
