@@ -12,10 +12,12 @@ import {
   signInWithEmailAndPassword,
   onAuthStateChanged,
   signOut,
-  updateProfile
+  updateProfile,
+  linkWithCredential,
+  EmailAuthProvider
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {
-  doc, setDoc, getDoc, serverTimestamp
+  doc, setDoc, getDoc, serverTimestamp, collection, query, where, limit, getDocs
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 // ════════════════════════════════════════════════════════════
@@ -45,6 +47,12 @@ function setUser(u) {
 const refreshUI = () => {
   if (typeof updateNavAccount === "function") updateNavAccount();
 };
+
+async function hasGuestOrders(uid) {
+  const q = query(collection(db, "orders"), where("userId", "==", uid), limit(1));
+  const snap = await getDocs(q);
+  return !snap.empty;
+}
 
 // ════════════════════════════════════════════════════════════
 // FIREBASE AUTH STATE SYNC
@@ -91,7 +99,11 @@ function authMessage(e) {
     case "auth/invalid-credential":
     case "auth/user-not-found":
     case "auth/wrong-password":        return "⚠️ البريد أو كلمة المرور غير صحيحة";
-    case "auth/email-already-in-use":  return "⚠️ هذا البريد مسجّل مسبقاً";
+    case "auth/email-already-in-use":
+    case "auth/credential-already-in-use":
+      return "⚠️ هذا البريد مسجّل مسبقاً. بقيت جلسة طلب الضيف كما هي؛ سجّل الدخول فقط بعد أن تتأكد أنك لا تحتاج طلباته.";
+    case "auth/provider-already-linked":
+      return "⚠️ هذا الحساب مرتبط مسبقاً بمزوّد تسجيل الدخول هذا.";
     case "auth/weak-password":         return "⚠️ كلمة المرور ضعيفة (6 أحرف على الأقل)";
     case "auth/invalid-email":         return "⚠️ بريد إلكتروني غير صالح";
     case "auth/too-many-requests":     return "⚠️ محاولات كثيرة — انتظر قليلاً";
@@ -110,6 +122,18 @@ async function doLogin() {
   if (!email || !pass) { showToast("⚠️ Fill all fields"); return; }
 
   try {
+    const guest = auth.currentUser;
+    if (guest?.isAnonymous) {
+      let hasOrders = false;
+      try { hasOrders = await hasGuestOrders(guest.uid); }
+      catch (checkError) {
+        showToast("⚠️ تعذّر التأكد من طلبات الضيف. تأكد من الإنترنت وحاول مرة أخرى.");
+        return;
+      }
+      if (hasOrders && !window.confirm(
+        "لديك طلب أو أكثر أُرسل كضيف من هذا المتصفح. تسجيل الدخول إلى حساب آخر سيُنهي جلسة الضيف وقد يفقدك الوصول إلى تلك الطلبات. أنصحك بإلغاء العملية ثم إنشاء حساب جديد من خلال التسجيل لربط الطلبات بالحساب. هل تريد المتابعة على أي حال؟"
+      )) return;
+    }
     await signInWithEmailAndPassword(auth, email, pass);
     showToast("Welcome back ✦");
     closeAccount();
@@ -137,7 +161,12 @@ async function doRegister() {
     .replace(/[^\w@.\-\u0600-\u06FF]/g, "").slice(0, 30);
 
   try {
-    const cred = await createUserWithEmailAndPassword(auth, email, pass);
+    // Upgrade the current guest identity instead of replacing its UID.
+    // Orders created anonymously remain owned by the same UID after registration.
+    const guest = auth.currentUser?.isAnonymous ? auth.currentUser : null;
+    const cred = guest
+      ? await linkWithCredential(guest, EmailAuthProvider.credential(email, pass))
+      : await createUserWithEmailAndPassword(auth, email, pass);
     await updateProfile(cred.user, { displayName: name });
 
     // فقط الحقول المسموحة في القواعد — XP والمتابعين والمبيعات يكتبها السيرفر لاحقاً
