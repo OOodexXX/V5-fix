@@ -939,26 +939,64 @@ function loadDesigns(){
 //  ORDERS
 // ════════════════════════════════
 function _esc(v){ return String(v==null?'':v).replace(/[&<>"'`]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]; }); }
+function renderProfileOrders(orders){
+  var list = document.getElementById('ordersList');
+  var emptyEl = document.getElementById('ordersEmpty');
+  if(!list || !emptyEl) return;
+  list.innerHTML = '';
+  var labels = {
+    ar: { empty:'ما عندك طلبات بعد', pending:'جديد', pending_payment:'بانتظار الدفع', confirmed:'مؤكد', printing:'قيد الطباعة', ready:'جاهز', shipped:'تم الشحن', delivered:'مكتمل', cancelled:'ملغي', returned:'مرتجع', track:'تتبع الطلب' },
+    en: { empty:'No orders yet', pending:'New', pending_payment:'Awaiting payment', confirmed:'Confirmed', printing:'Printing', ready:'Ready', shipped:'Shipped', delivered:'Delivered', cancelled:'Cancelled', returned:'Returned', track:'Track order' },
+    fr: { empty:'Aucune commande', pending:'Nouvelle', pending_payment:'En attente de paiement', confirmed:'Confirmée', printing:'Impression', ready:'Prête', shipped:'Expédiée', delivered:'Livrée', cancelled:'Annulée', returned:'Retournée', track:'Suivre' }
+  };
+  var t = labels[_lang] || labels.ar;
+  if(!orders || !orders.length){
+    emptyEl.textContent = t.empty;
+    emptyEl.style.display = 'block';
+    document.getElementById('statOrders').textContent = '0';
+    return;
+  }
+  emptyEl.style.display = 'none';
+  orders.slice(0,30).forEach(function(o){
+    var card = document.createElement('div');
+    card.className = 'order-card';
+    var created = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate()
+      : (o.createdAt ? new Date(o.createdAt) : null);
+    var date = created && !isNaN(created.getTime())
+      ? created.toLocaleDateString(_lang==='ar'?'ar-DZ':_lang==='fr'?'fr-FR':'en-GB',{day:'numeric',month:'short',year:'numeric'})
+      : '';
+    var status = String(o.status || (o.done?'delivered':'pending'));
+    var statusText = t[status] || t.pending;
+    var id = String(o.id || '');
+    var title = document.createElement('div');
+    title.innerHTML = '<div class="order-id">#'+_esc(id)+'</div><div class="order-date">'+_esc(date)+'</div>';
+    var badge = document.createElement('div');
+    badge.className = 'order-status status-'+(status==='delivered'?'done':'pending');
+    badge.textContent = (status==='delivered'?'✅ ':'⏳ ') + statusText;
+    card.appendChild(title);
+    card.appendChild(badge);
+    if(id){
+      var track = document.createElement('a');
+      track.href = 'chat.html?ref=' + encodeURIComponent(id);
+      track.textContent = t.track;
+      track.className = 'profile-order-track';
+      track.style.cssText = 'display:inline-block;margin-top:8px;font-size:12px;font-weight:700;';
+      card.appendChild(track);
+    }
+    list.appendChild(card);
+  });
+  document.getElementById('statOrders').textContent = String(Math.min(orders.length,30));
+}
+window.renderProfileOrders = renderProfileOrders;
+
 function loadOrders(){
   try {
-    var orders = JSON.parse(localStorage.getItem('a3m_orders')||'[]');
-    var list = document.getElementById('ordersList');
-    var emptyEl = document.getElementById('ordersEmpty');
-    if(orders.length){
-      emptyEl.style.display='none';
-      list.innerHTML = '';
-      orders.forEach(function(o){
-        var card = document.createElement('div');
-        card.className = 'order-card';
-        card.innerHTML = '<div><div class="order-id">#'+_esc(o.id)+'</div><div class="order-date">'+_esc(o.date)+'</div></div><div class="order-status status-'+(o.done?'done':'pending')+'">'+(o.done?'✅ مكتمل':'⏳ قيد المعالجة')+'</div>';
-        list.appendChild(card);
-      });
-      document.getElementById('statOrders').textContent = orders.length;
-    }else{
-      emptyEl.style.display='block';
-      list.innerHTML='';
-    }
-  }catch(e){}
+    var user = JSON.parse(localStorage.getItem('a3m_user')||'null');
+    var uid = user && user.uid;
+    var local = JSON.parse(localStorage.getItem('a3m_orders')||'[]');
+    var orders = Array.isArray(local) && uid ? local.filter(function(o){ return o && o.userId===uid; }) : [];
+    renderProfileOrders(orders);
+  }catch(e){ renderProfileOrders([]); }
 }
 
 // ════════════════════════════════
@@ -1205,13 +1243,37 @@ window.addEventListener('message', function(e){
 <script type="module">
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, query, where, limit, getDocs }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { firebaseConfig } from "../scripts/services/firebase-config.js";
-const auth = getAuth(getApps().length ? getApps()[0] : initializeApp(firebaseConfig));
+const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
 window._fbSignOut = () => signOut(auth);
-onAuthStateChanged(auth, (u) => {
-  if (!u && localStorage.getItem('a3m_user')) {   // الجلسة انتهت: الكاش القديم ما يمثّل أحد
+
+onAuthStateChanged(auth, async (u) => {
+  if (!u && localStorage.getItem('a3m_user')) {
     localStorage.removeItem('a3m_user');
     if (typeof loadUserData === 'function') loadUserData();
+  }
+  if (!u) {
+    if (typeof window.renderProfileOrders === 'function') window.renderProfileOrders([]);
+    return;
+  }
+  try {
+    // Read only orders whose owner UID matches the current Firebase session.
+    const q = query(collection(db, 'orders'), where('userId', '==', u.uid), limit(30));
+    const snap = await getDocs(q);
+    const orders = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+    orders.sort((a,b) => {
+      const at = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : new Date(a.createdAt || 0).getTime();
+      const bt = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : new Date(b.createdAt || 0).getTime();
+      return bt-at;
+    });
+    if (typeof window.renderProfileOrders === 'function') window.renderProfileOrders(orders);
+  } catch (e) {
+    console.warn('Profile order history:', e && e.code);
+    // Keep only a cache filtered by the signed-in UID if the network is unavailable.
   }
 });
 </script>
