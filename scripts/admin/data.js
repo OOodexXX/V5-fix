@@ -66,10 +66,12 @@ export function watchOrders(max, onData, onError, includePrivateCustomer = false
       const order = { ...d.data(), id: d.id };
       const legacyCustomer = order.customer;
       const legacyPricing = order.pricing;
+      const legacyPayments = order.payments;
       const legacyCart = order.cart || [];
       // Strip sensitive fields from the objects sent to designer/production UI.
       delete order.customer;
       delete order.pricing;
+      delete order.payments;
       order.cart = legacyCart.map((line) => {
         const safeLine = { ...line };
         delete safeLine.price;
@@ -81,6 +83,7 @@ export function watchOrders(max, onData, onError, includePrivateCustomer = false
           if (privateSnap.exists()) {
             order.customer = privateSnap.get("customer") || {};
             order.pricing = privateSnap.get("pricing") || {};
+            order.payments = privateSnap.get("payments") || [];
             const linePrices = privateSnap.get("linePrices") || [];
             order.cart = order.cart.map((line, index) => ({
               ...line,
@@ -90,12 +93,14 @@ export function watchOrders(max, onData, onError, includePrivateCustomer = false
             // Legacy orders are visible only to office roles until migration completes.
             if (legacyCustomer) order.customer = legacyCustomer;
             if (legacyPricing) order.pricing = legacyPricing;
+            if (legacyPayments) order.payments = legacyPayments;
             order.cart = legacyCart;
           }
         } catch (e) {
           console.warn("private order record unavailable:", d.id, e && e.code);
           if (legacyCustomer) order.customer = legacyCustomer;
           if (legacyPricing) order.pricing = legacyPricing;
+          if (legacyPayments) order.payments = legacyPayments;
           order.cart = legacyCart;
         }
       }
@@ -390,16 +395,16 @@ export async function createManualOrder(order, { at = null, assignToMe = false, 
     createdAt: when, updatedAt: serverTimestamp(),
     statusHistory: history,
     ...(assignToMe ? { assignedTo: by, assignedAt: serverTimestamp() } : {}),
-    payments: paidNow > 0 ? [{
-      id: Date.now().toString(36), amount: Math.round(Number(paidNow) * 100) / 100, method: order.payment?.method || "",
-      note: tr("عند الطلب"), at: at ? Timestamp.fromDate(at) : Timestamp.now(), by,
-    }] : [],
   });
   batch.set(privateRef, {
     uid: null,
     customer: customer || {},
     pricing: pricing || {},
     linePrices: (items || []).map((line) => ({ id: String(line.id || ""), price: Number(line.price) || 0, qty: Number(line.qty) || 1 })),
+    payments: paidNow > 0 ? [{
+      id: Date.now().toString(36), amount: Math.round(Number(paidNow) * 100) / 100, method: order.payment?.method || "",
+      note: tr("عند الطلب"), at: at ? Timestamp.fromDate(at) : Timestamp.now(), by,
+    }] : [],
     createdAt: serverTimestamp(),
   });
   await batch.commit();
@@ -414,13 +419,13 @@ export function addPayment(orderId, current, { amount, method = "", note = "", a
     amount: Math.round(Number(amount) * 100) / 100, method: String(method).slice(0, 30), note: String(note).slice(0, 200),
     at: at ? Timestamp.fromDate(at) : Timestamp.now(), by: currentEmail().toLowerCase(),
   };
-  // arrayUnion: الدفعة تنضاف للسجل على السيرفر، فما تمسح دفعة سجّلها أحد ثاني في نفس اللحظة.
-  // firestore.rules: غير المالك يقدر يضيف بس (ما يعدّل ولا يحذف).
-  return updateDoc(doc(db, "orders", orderId), { payments: arrayUnion(entry), updatedAt: serverTimestamp() });
+  // Payment entries live in orderPrivate so production/design roles cannot read amounts.
+  // arrayUnion prevents concurrent additions from overwriting one another.
+  return updateDoc(doc(db, "orderPrivate", orderId), { payments: arrayUnion(entry) });
 }
-/** يكتب سجل الدفعات كامل: الحذف للمالك بس، و [] لبدء سجل لطلب قديم */
+/** Replaces the payment log (owner only), or initializes it for an older order. */
 export const setPayments = (orderId, payments) =>
-  updateDoc(doc(db, "orders", orderId), { payments, updatedAt: serverTimestamp() });
+  updateDoc(doc(db, "orderPrivate", orderId), { payments });
 
 // ───── ملف كل مجموعة: groupAssets/{مجموعة}/files/{id} (+ parts مثل ملفات الدردشة) ─────
 export const groupId = (name) => "g_" + String(name).trim().toLowerCase().replace(/[\/\s.#$\[\]]+/g, "_").slice(0, 80);
