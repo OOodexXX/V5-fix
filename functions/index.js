@@ -80,14 +80,13 @@ function priceLine(it) {
   const id = String(it.id || "");
   const name = str(String(it.name || ""), 1, 120, "اسم المنتج");
 
-  // تصميم مخصص: السعر = أساسي حسب النوع + تعقيد محدود بالسقف (يُراجع يدوياً قبل الطباعة)
+  // Custom-design complexity is not trusted from the browser.
+  // Charge the server-defined base here; the owner/manager reviews the uploaded design
+  // and approves any complexity surcharge before the order can enter production.
   if (it.isCustom || id.startsWith("custom-design-")) {
     const prodType = String(it.prodType || "default");
     const base = C.BASE_PRICES[prodType] ?? C.BASE_PRICES.default;
-    const claimed = Math.round(Number(it.price));
-    if (!Number.isFinite(claimed)) bad("سعر التصميم غير صالح");
-    const unit = Math.min(Math.max(claimed, base), base + C.MAX_COMPLEXITY);
-    return { id, name, qty, unit, isCustom: true, prodType };
+    return { id, name, qty, unit: base, isCustom: true, prodType };
   }
 
   // ورق: paper-A4 ...
