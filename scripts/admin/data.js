@@ -83,7 +83,8 @@ export function watchOrders(max, onData, onError, includePrivateCustomer = false
           if (privateSnap.exists()) {
             order.customer = privateSnap.get("customer") || {};
             order.pricing = privateSnap.get("pricing") || {};
-            order.payments = privateSnap.get("payments") || [];
+            const privatePayments = privateSnap.get("payments");
+            if (Array.isArray(privatePayments)) order.payments = privatePayments;
             const linePrices = privateSnap.get("linePrices") || [];
             order.cart = order.cart.map((line, index) => ({
               ...line,
