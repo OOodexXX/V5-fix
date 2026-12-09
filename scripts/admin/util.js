@@ -176,7 +176,7 @@ export const orderTotal = (o) => Number(o.pricing?.total) || 0;
 
 // ───── الدفعات ─────
 // payments = [{ id, amount, method, note, at, by }] على الطلب.
-// الطلبات القديمة (بدون payments): المُسلَّم أو المكتوب عليه "مدفوع" = مدفوع كامل، غيره = ما دفع شي.
+// السجل القديم أو الفارغ: المدفوع إلكترونياً أو المُسلَّم = مدفوع كامل، غيره = ما دفع شي.
 export const hasPaymentLog = (o) => Array.isArray(o.payments);
 export function paidOf(o) {
   if (hasPaymentLog(o)) {
