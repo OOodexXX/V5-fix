@@ -1722,8 +1722,12 @@ window._saveOrderToFirestore = async function(order) {
     status:        'pending',
     createdAt:     serverTimestamp(),
     payment:       order.payment,
-    cart:          order.cart,
-    pricing:       order.pricing,
+    // Product and quantity data only; prices stay in the protected private record.
+    cart:          order.cart.map(function(line) {
+      var clean = Object.assign({}, line);
+      delete clean.price;
+      return clean;
+    }),
     statusHistory: [{ status: 'pending', at: new Date().toISOString() }],
     userId:        user.uid,
     priceReviewed: false,
@@ -1732,6 +1736,10 @@ window._saveOrderToFirestore = async function(order) {
   batch.set(privateRef, {
     uid: user.uid,
     customer: order.customer,
+    pricing: order.pricing,
+    linePrices: order.cart.map(function(line) {
+      return { id: line.id, price: line.price, qty: line.qty };
+    }),
     createdAt: serverTimestamp(),
   });
 
