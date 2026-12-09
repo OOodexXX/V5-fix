@@ -200,11 +200,10 @@ exports.placeOrder = onCall(CALL_OPTS, async (req) => {
       createdAt: FieldValue.serverTimestamp(),
       payment: { method, status: "pending" },
       cart: lines.map((l) => ({
-        id: l.id, name: l.name, qty: l.qty, price: l.unit,
+        id: l.id, name: l.name, qty: l.qty,
         ...(l.isCustom ? { isCustom: true, prodType: l.prodType } : {}),
         ...(l.imgUrl ? { imgUrl: l.imgUrl } : {}),
       })),
-      pricing,
       statusHistory: [{ status: "pending", at: new Date().toISOString() }],
       userId: req.auth.uid,
       priceReviewed: false,
@@ -214,6 +213,8 @@ exports.placeOrder = onCall(CALL_OPTS, async (req) => {
     tx.set(privateRef, {
       uid: req.auth.uid,
       customer,
+      pricing,
+      linePrices: lines.map((l) => ({ id: l.id, price: l.unit, qty: l.qty })),
       createdAt: FieldValue.serverTimestamp(),
     });
     return pricing;
