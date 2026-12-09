@@ -208,7 +208,7 @@ service cloud.firestore {
     // ───────── الطلبات ─────────
     match /orders/{orderId} {
       // Order ID alone never grants read access.
-      allow get:  if isStaff() || isOrderCustomer(orderId);
+      allow get:  if isStaff() || (signedIn() && resource.data.get('userId', '') == request.auth.uid);
       allow list: if isStaff()
                   || (signedIn() && resource.data.userId == request.auth.uid);
 
@@ -236,9 +236,6 @@ service cloud.firestore {
         && request.resource.data.statusHistory[0] is map
         && request.resource.data.statusHistory[0].keys().hasOnly(['status', 'at'])
         && request.resource.data.statusHistory[0].status == 'pending'
-        && (!('filesExpected' in request.resource.data)
-            || (request.resource.data.filesExpected is int
-                && request.resource.data.filesExpected >= 0 && request.resource.data.filesExpected <= 20))
         && request.resource.data.filesExpected is int
         && request.resource.data.filesExpected >= 0 && request.resource.data.filesExpected <= 20;
 
@@ -339,23 +336,16 @@ service cloud.firestore {
         match /parts/{part} {
           allow get, list: if isOrderCustomer(orderId) || isStaff();
           allow create: if (isOrderCustomer(orderId) || isStaff())
-            && part.matches('^00[0-5]
+            && part.matches('^00[0-5]$')
             && orderExists(orderId)
             && !exists(/databases/$(database)/documents/orders/$(orderId)/files/$(fileId))
             && request.resource.data.keys().hasOnly(['data'])
             && request.resource.data.data is bytes
             && request.resource.data.data.size() <= 921600;
-          allow delete: if isAdmin() || role() == 'manager';
-        }
-      }
-
-)
-            && orderExists(orderId)
-            && !exists(/databases/$(database)/documents/orders/$(orderId)/files/$(fileId))
-            && request.resource.data.keys().hasOnly(['data'])
-            && request.resource.data.data is bytes
-            && request.resource.data.data.size() <= 921600;
-          allow delete: if isAdmin() || role() == 'manager';
+          // Customers may clean up only chunks with no finalized metadata document.
+          allow delete: if isAdmin() || role() == 'manager'
+            || (isOrderCustomer(orderId)
+                && !exists(/databases/$(database)/documents/orders/$(orderId)/files/$(fileId)));
         }
       }
 
