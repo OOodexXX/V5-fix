@@ -102,7 +102,7 @@ service cloud.firestore {
         || resource.data.get('priceReviewed', false) == true;
     }
     function validPriceReviewUpdate() {
-      return !('priceReviewed' in changes())
+      return !changes().hasAny(['priceReviewed', 'priceReviewBy', 'priceReviewAt', 'priceReviewNote'])
         || ((isAdmin() || role() == 'manager')
             && request.resource.data.priceReviewed == true
             && request.resource.data.priceReviewBy == myEmail()
