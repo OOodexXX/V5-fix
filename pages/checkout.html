@@ -1180,29 +1180,57 @@ function orderCart(cart) {
 async function collectFiles(cart) {
   var files = [];
   var MAX = (window.A3MOrderFiles && window.A3MOrderFiles.FILE_MAX) || 5 * 1024 * 1024;
-  if (selectedFile) files.push({ label: ckMsg('yourFile', selectedFile.name), file: selectedFile, meta: { kind: 'design' } });
-  if (typeof window._readDesignFiles !== 'function') return files;
+  if (selectedFile) files.push({ label: ckMsg('yourFile', selectedFile.name), file: selectedFile, meta: { kind: 'design' }, required: false });
+
   var custom = cart.filter(function(i) { return i.isCustom; });
+  if (custom.length && typeof window._readDesignFiles !== 'function') {
+    var unavailable = new Error('تعذّر الوصول إلى ملفات المصمم. ارجع للمصمم وافتح التصميم ثم أعد المحاولة.');
+    unavailable.code = 'a3m/design-files'; throw unavailable;
+  }
+
   for (var k = 0; k < custom.length; k++) {
     var it = custom[k], title = it.designName || it.name || 'design';
-    var got = null;
-    try { got = await window._readDesignFiles(it.id); } catch (e) { console.warn('design files:', e); }
-    if (!got) continue;
-    got.prints.forEach(function(p) {
-      if (!p.blob || p.blob.size > MAX) return;
+    var got;
+    try { got = await window._readDesignFiles(it.id); }
+    catch (e) {
+      var readErr = new Error('تعذّر فتح ملفات التصميم «' + title + '». ارجع للمصمم وافتح التصميم ثم أعد المحاولة.');
+      readErr.code = 'a3m/design-files'; throw readErr;
+    }
+
+    var faces = Array.isArray(it.faces) ? it.faces.map(String).filter(Boolean) : [];
+    if (!got || !got.source || !got.prints || !faces.length) {
+      var missing = new Error('ملفات التصميم «' + title + '» غير مكتملة. يجب توفير مشروع التصميم وملف طباعة لكل وجه مستخدم.');
+      missing.code = 'a3m/design-files'; throw missing;
+    }
+
+    var printByFace = new Map(got.prints.map(function(p) { return [String(p.face), p]; }));
+    faces.forEach(function(face) {
+      var p = printByFace.get(face);
+      if (!p || !p.blob || !p.blob.size || p.blob.size > MAX) {
+        var printErr = new Error('ملف الطباعة للوجه «' + face + '» في «' + title + '» غير موجود أو يتجاوز 5MB. افتح التصميم وأعد تصديره ثم حاول مجدداً.');
+        printErr.code = 'a3m/design-files'; throw printErr;
+      }
       files.push({
-        label: ckMsg('printFile', title, p.face),
+        label: ckMsg('printFile', title, face),
         file: p.blob,
-        meta: { kind: 'print', item: it.id, face: p.face, dpi: p.dpi, name: 'A3M_' + p.face + '_' + p.dpi + 'dpi.png' },
+        meta: { kind: 'print', item: it.id, face: face, dpi: p.dpi, name: 'A3M_' + face + '_' + p.dpi + 'dpi.png' },
+        required: true,
       });
     });
-    if (got.source && got.source.size <= MAX) {
-      files.push({ label: ckMsg('srcFile', title), file: got.source, meta: { kind: 'source', item: it.id, name: 'design.a3m.json' } });
-    }
-  }
-  return files.slice(0, 20);
-}
 
+    if (!got.source.size || got.source.size > MAX) {
+      var sourceErr = new Error('ملف مشروع التصميم «' + title + '» فارغ أو يتجاوز 5MB. لا يمكن إكمال الطلب قبل إصلاحه.');
+      sourceErr.code = 'a3m/design-files'; throw sourceErr;
+    }
+    files.push({ label: ckMsg('srcFile', title), file: got.source, meta: { kind: 'source', item: it.id, name: 'design.a3m.json' }, required: true });
+  }
+
+  if (files.length > 20) {
+    var limitErr = new Error('عدد الملفات يتجاوز الحد المسموح (20 ملفاً). قلّل عدد التصاميم أو الأوجه في السلة.');
+    limitErr.code = 'a3m/design-files'; throw limitErr;
+  }
+  return files;
+}
 async function handlePlaceOrder() {
   if (placing) return;
   clearErrors();
@@ -1236,6 +1264,15 @@ async function handlePlaceOrder() {
   if (!window.A3MOrderFiles || typeof window._saveOrderToFirestore !== 'function') {
     showFeedback('error', '⚠️ ' + ckMsg('loading'));
     return;
+  }
+
+  // A stable Firebase identity is required even for guest orders; the order ID is not an access key.
+  if (typeof window._ensureCustomerSession === 'function') {
+    try { await window._ensureCustomerSession(); }
+    catch (sessionError) {
+      showFeedback('error', 'تعذّر تأمين جلسة الطلب. فعّل Anonymous Authentication في Firebase ثم حاول مجدداً.');
+      return;
+    }
   }
 
   placing = true;
@@ -1300,7 +1337,7 @@ async function handlePlaceOrder() {
         return;
       }
     }
-    showFeedback('error', ckMsg('saveFail'));
+    showFeedback('error', e && e.code === 'a3m/design-files' ? ('⚠️ ' + e.message) : ckMsg('saveFail'));
     return;
   }
 
@@ -1352,8 +1389,12 @@ function showRetry(failed) {
   ul.textContent = '';
   failed.forEach(function(f) { var li = document.createElement('li'); li.textContent = f.label; ul.appendChild(li); });
   var rb = document.getElementById('ckRetryBtn'), sb = document.getElementById('ckSkipBtn');
-  rb.textContent = ckMsg('retry'); sb.textContent = ckMsg('skip');
-  rb.disabled = sb.disabled = false;
+  rb.textContent = ckMsg('retry');
+  var requiredMissing = failed.some(function(f) { return f.required; });
+  sb.textContent = requiredMissing ? 'لا يمكن تخطي ملفات الطباعة المطلوبة' : ckMsg('skip');
+  rb.disabled = false;
+  sb.disabled = requiredMissing;
+  sb.title = requiredMissing ? 'يجب رفع ملفات الطباعة ومشروع التصميم قبل إكمال الطلب.' : '';
   rb.onclick = function() { rb.disabled = sb.disabled = true; uploadAndFinish(); };
   sb.onclick = function() { rb.disabled = sb.disabled = true; sendEmailAndFinish(); };
   box.classList.add('show');
@@ -1639,9 +1680,9 @@ document.addEventListener('DOMContentLoaded', function(){
 <!-- Firestore: يحفظ الطلب ويرفع ملفاته. الخطة المجانية ما فيها Storage، فالملفات تنحفظ داخل Firestore -->
 <script type="module">
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, doc, setDoc, serverTimestamp }
+import { getFirestore, doc, writeBatch, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { firebaseConfig as cfg, FUNCTIONS_REGION, SERVER_ORDERS }
   from "../scripts/services/firebase-config.js";
 import "../scripts/services/discounts.js";    // window.A3MDiscounts: أكواد الخصم + المجموع
@@ -1651,32 +1692,52 @@ var app  = getApps().length ? getApps()[0] : initializeApp(cfg);
 var db   = getFirestore(app);
 var auth = getAuth(app);
 
+// Guest sessions use Firebase Auth so Firestore can enforce order ownership.
+window._ensureCustomerSession = async function() {
+  if (typeof auth.authStateReady === 'function') await auth.authStateReady();
+  if (!auth.currentUser) await signInAnonymously(auth);
+  return auth.currentUser;
+};
+
 // ── المسار الآمن (يحتاج دوال السيرفر = خطة Blaze): السيرفر يحسب السعر ويولّد رقم الطلب ──
 window.A3M_SERVER_ORDERS = SERVER_ORDERS;
 if (SERVER_ORDERS) {
   window._placeOrderServer = async function(payload) {
+    await window._ensureCustomerSession();
     const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js");
     const r = await httpsCallable(getFunctions(app, FUNCTIONS_REGION), "placeOrder")(payload);
     return r.data;
   };
 }
 
-// ── حفظ الطلب (المسار العادي). firestore.rules تتحقق من الشكل والحساب وكود الخصم ──
+// ── Save public order + private contact record atomically. ──
 window._saveOrderToFirestore = async function(order) {
-  // ننتظر Firebase يرجّع جلسة الدخول (لو الزبون مسجّل، الطلب ينربط بحسابه)
-  if (typeof auth.authStateReady === 'function') await auth.authStateReady().catch(function(){});
-  return setDoc(doc(db, 'orders', order.id), {
+  const user = await window._ensureCustomerSession();
+  const orderRef = doc(db, 'orders', order.id);
+  const privateRef = doc(db, 'orderPrivate', order.id);
+  const batch = writeBatch(db);
+
+  batch.set(orderRef, {
     id:            order.id,
     status:        'pending',
     createdAt:     serverTimestamp(),
-    customer:      order.customer,
     payment:       order.payment,
     cart:          order.cart,
     pricing:       order.pricing,
     statusHistory: [{ status: 'pending', at: new Date().toISOString() }],
-    userId:        auth.currentUser ? auth.currentUser.uid : null,
+    userId:        user.uid,
+    priceReviewed: false,
     filesExpected: order.filesExpected || 0,
   });
+  batch.set(privateRef, {
+    uid: user.uid,
+    customer: order.customer,
+    createdAt: serverTimestamp(),
+  });
+
+  await batch.commit();
+  order.userId = user.uid;
+  order.priceReviewed = false;
 };
 
 // ── ملفات التصميم من المصمم (IndexedDB "a3m-designer" على نفس الجهاز) ──
