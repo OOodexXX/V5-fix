@@ -78,6 +78,11 @@ service cloud.firestore {
                     && newPays()[0:oldPays().size()] == oldPays()
                     && validPayEntry(newPays()[oldPays().size()]))));
     }
+    function validManualPayments() {
+      return !('payments' in request.resource.data)
+        || (request.resource.data.payments is list
+            && request.resource.data.payments.size() <= 100);
+    }
     function validOrderId(id) { return id.matches('^A3M-[A-Z0-9-]{6,40}$'); }
     function orderPath(id)   { return /databases/$(database)/documents/orders/$(id); }
     function privateOrderPath(id) { return /databases/$(database)/documents/orderPrivate/$(id); }
@@ -205,13 +210,14 @@ service cloud.firestore {
       allow get: if isOffice() || isOrderCustomer(orderId);
       allow list: if isOffice();
       // Web checkout and staff-created manual orders both write a public/private pair atomically.
-      allow create: if request.resource.data.keys().hasOnly(['uid', 'customer', 'pricing', 'linePrices', 'createdAt'])
+      allow create: if request.resource.data.keys().hasOnly(['uid', 'customer', 'pricing', 'linePrices', 'createdAt', 'payments'])
         && request.resource.data.linePrices is list
         && request.resource.data.linePrices.size() == getAfter(orderPath(orderId)).data.cart.size()
         && request.resource.data.createdAt == request.time
         && (
           (isOrderCustomerAfter(orderId)
             && request.resource.data.uid == request.auth.uid
+            && !('payments' in request.resource.data)
             && validCustomer(request.resource.data.customer)
             && validPricing(request.resource.data.pricing))
           ||
@@ -223,9 +229,14 @@ service cloud.firestore {
             && request.resource.data.pricing is map
             && request.resource.data.pricing.get('total', -1) is number
             && request.resource.data.pricing.total >= 0
-            && request.resource.data.pricing.total <= 50000000)
+            && request.resource.data.pricing.total <= 50000000
+            && validManualPayments())
         );
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin()
+        || ((role() == 'manager' || role() == 'support')
+            && changes().hasOnly(['payments'])
+            && validPayments());
+      allow delete: if isAdmin();
     }
 
     // ───────── الطلبات ─────────
@@ -271,7 +282,7 @@ service cloud.firestore {
         && request.resource.data.userId == null
         && request.resource.data.keys().hasOnly(
              ['id','status','createdAt','updatedAt','payment','cart','statusHistory','userId',
-              'source','createdBy','adminNote','assignedTo','assignedAt','payments'])
+              'source','createdBy','adminNote','assignedTo','assignedAt'])
         && request.resource.data.status in ['pending','pending_payment','confirmed','printing','ready','shipped','delivered','cancelled','returned']
         && request.resource.data.cart is list
         && request.resource.data.cart.size() >= 1 && request.resource.data.cart.size() <= 60;
@@ -281,11 +292,11 @@ service cloud.firestore {
       // المالك: أي شي. المدير: ما يعدّل الأسعار ولا المنتجات ولا بيانات الزبون، والدفعات يضيف بس.
       allow update: if (isAdmin() && validDesign() && validPriceReviewUpdate() && priceSafeToConfirm())
         || (role() == 'manager'
-            && changes().hasOnly(['status', 'statusHistory', 'updatedAt', 'adminNote', 'adminUnread', 'assignedTo', 'assignedAt', 'payments', 'design', 'archived', 'priceReviewed', 'priceReviewBy', 'priceReviewAt', 'priceReviewNote'])
+            && changes().hasOnly(['status', 'statusHistory', 'updatedAt', 'adminNote', 'adminUnread', 'assignedTo', 'assignedAt', 'design', 'archived', 'priceReviewed', 'priceReviewBy', 'priceReviewAt', 'priceReviewNote'])
             && validStatus(request.resource.data.get('status', 'pending'))
-            && validPayments() && validDesign() && priceSafeToConfirm())
+            && validDesign() && priceSafeToConfirm())
         || (role() == 'support'
-            && changes().hasOnly(['status', 'statusHistory', 'updatedAt', 'adminNote', 'adminUnread', 'assignedTo', 'assignedAt', 'payments', 'design'])
+            && changes().hasOnly(['status', 'statusHistory', 'updatedAt', 'adminNote', 'adminUnread', 'assignedTo', 'assignedAt', 'design'])
             && validStatus(request.resource.data.get('status', 'pending'))
             && validPayments() && validDesign() && priceSafeToConfirm())
         || (role() == 'production'
