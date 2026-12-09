@@ -65,8 +65,11 @@ service cloud.firestore {
     function validPayEntry(p) {
       return p is map
         && p.keys().hasOnly(['id', 'amount', 'method', 'note', 'at', 'by'])
+        && p.id is string && p.id.size() > 0 && p.id.size() <= 40
         && p.amount is number && p.amount > 0 && p.amount <= 50000000
+        && p.method is string && p.method.size() <= 30
         && p.get('note', '') is string && p.get('note', '').size() <= 200
+        && p.at is timestamp
         && p.by == myEmail();
     }
     function validPayments() {
@@ -81,7 +84,9 @@ service cloud.firestore {
     function validManualPayments() {
       return !('payments' in request.resource.data)
         || (request.resource.data.payments is list
-            && request.resource.data.payments.size() <= 100);
+            && (request.resource.data.payments.size() == 0
+                || (request.resource.data.payments.size() == 1
+                    && validPayEntry(request.resource.data.payments[0]))));
     }
     function validOrderId(id) { return id.matches('^A3M-[A-Z0-9-]{6,40}$'); }
     function orderPath(id)   { return /databases/$(database)/documents/orders/$(id); }
