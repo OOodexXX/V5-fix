@@ -222,6 +222,7 @@ exports.placeOrder = onCall(CALL_OPTS, async (req) => {
       customer,
       pricing,
       linePrices: lines.map((l) => ({ id: l.id, price: l.unit, qty: l.qty })),
+      payments: [],
       createdAt: FieldValue.serverTimestamp(),
     });
     return pricing;
