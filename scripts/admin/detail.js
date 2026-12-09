@@ -135,6 +135,7 @@ export function renderDetail(order, goChat) {
   // ─ الأزرار
   const btn = (cls, label, fn, extra) => h("button", { type: "button", class: "btn " + cls, onclick: fn, ...extra }, label);
   const priceReviewCard = can.reviewPrice() && needsPriceReview && !order.archived
+      && ["pending", "pending_payment"].includes(status)
     ? h("div", { class: "card" },
         h("div", { class: "card-ttl" }, tr("🧾 مراجعة السعر قبل التأكيد")),
         h("p", { class: "muted" }, tr("راجع تحذيرات الكتالوج أعلاه، تفاصيل التصميم، الكمية والسعر النهائي. لا تؤكد الطلب قبل التحقق من أن المبلغ صحيح.")),
