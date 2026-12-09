@@ -161,14 +161,34 @@ if (!orderId) {
 } else {
   document.getElementById('hdrOrderId').textContent = orderId;
 
-  // الطلب (الحالة تتحدّث مباشرة)
+  // Public order state (no customer contacts or pricing in this document).
+  let publicOrder = null;
+  let privateOrder = {};
+  function renderOrderState() {
+    if (!publicOrder) return;
+    window._renderOrder(Object.assign({}, publicOrder, privateOrder));
+  }
+
   onSnapshot(doc(db,'orders',orderId), snap => {
     if (!snap.exists()) { window._noOrder(); return; }
-    window._renderOrder({ id:snap.id, ...snap.data() });
+    publicOrder = { id:snap.id, ...snap.data() };
+    renderOrderState();
   }, err => {
     console.warn('order listener:', err.code);
-    if (err.code==='permission-denied') window._renderOrderFromLocal(orderId);
+    if (err.code==='permission-denied') window._showChatError('access');
     else window._showChatError('load');
+  });
+
+  // Private customer details and total: visible only to this order's owner or office staff.
+  onSnapshot(doc(db,'orderPrivate',orderId), snap => {
+    privateOrder = snap.exists() ? {
+      customer: snap.get('customer') || {},
+      pricing: snap.get('pricing') || {},
+    } : {};
+    renderOrderState();
+  }, err => {
+    console.warn('private order listener:', err.code);
+    window._showChatError(err.code === 'permission-denied' ? 'access' : 'load');
   });
 
   // الرسائل
@@ -216,6 +236,7 @@ function statusCls(s) { return 's-' + (STATUS_TXT[s] ? s : 'pending'); }
 // ── رسالة خطأ ظاهرة بدل ما يفشل الشي بصمت ──
 var CHAT_ERR = {
   load: '⚠️ تعذّر تحميل المحادثة. تأكد من الإنترنت.',
+  access: '⛔ لا تملك صلاحية الوصول لهذا الطلب. افتحه من نفس المتصفح الذي أرسلته منه أو تواصل مع الفريق.',
   send: '⚠️ ما انرسلت رسالتك. تأكد من الإنترنت وحاول مرة ثانية.',
   file: '⚠️ ما انرفع الملف. تأكد من الإنترنت وحاول مرة ثانية.',
   big:  '⚠️ الملف أكبر من 5MB. صغّره أو أرسله على واتساب.'
@@ -329,7 +350,12 @@ window._renderOrder = function(order) {
     }
 
   } else {
-    // Update status badge live
+    // A private customer record may arrive after the public order snapshot.
+    var nameEl = document.querySelector('.om-name');
+    if (nameEl && order.customer && order.customer.name) nameEl.textContent = order.customer.name;
+    var totalEl = document.querySelector('.om-total');
+    if (totalEl && order.pricing && Number.isFinite(Number(order.pricing.total)))
+      totalEl.textContent = Number(order.pricing.total).toLocaleString() + ' دج';
     var badge = document.querySelector('.sbadge');
     if (badge) {
       badge.textContent = statusTxt(order.status);
