@@ -57,7 +57,9 @@ export const currentEmail = () => auth.currentUser?.email || "";
 // نجيب آخر N طلب بس (بدل كل الطلبات من أول يوم)، وزر "تحميل المزيد" يزيد N.
 export function watchOrders(max, onData, onError, includePrivateCustomer = false) {
   const q = query(collection(db, "orders"), orderBy("createdAt", "desc"), limit(max));
+  let snapshotSequence = 0;
   return onSnapshot(q, async (snap) => {
+    const sequence = ++snapshotSequence;
     const added = [];
     snap.docChanges().forEach((ch) => { if (ch.type === "added") added.push(ch.doc.id); });
     const orders = await Promise.all(snap.docs.map(async (d) => {
@@ -99,6 +101,7 @@ export function watchOrders(max, onData, onError, includePrivateCustomer = false
       }
       return order;
     }));
+    if (sequence !== snapshotSequence) return; // ignore stale async private-record reads
     onData(orders, added, snap.metadata.hasPendingWrites);
   }, onError);
 }
