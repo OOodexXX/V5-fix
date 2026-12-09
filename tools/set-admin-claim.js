@@ -1,9 +1,10 @@
 // ============================================================
 // تعيين صلاحية أدمن لمستخدم موجود (مرة واحدة، من جهازك)
 //   1) Firebase Console → Project settings → Service accounts → Generate new private key
-//   2) احفظه كـ service-account.json (لا ترفعه لـ GitHub أبداً! أضفه لـ .gitignore)
-//   3) cd functions && npm i  ثم:
-//      GOOGLE_APPLICATION_CREDENTIALS=../service-account.json node ../tools/set-admin-claim.js admin@example.com
+//   2) احفظه خارج مجلد المشروع، مثلاً C:\Users\<you>\a3m-keys\service-account.json
+//      (لا تضعه داخل المشروع: رفع المجلد بالسحب والإفلات على GitHub يتجاهل .gitignore)
+//   3) cd functions && npm i  ثم (من Git Bash):
+//      GOOGLE_APPLICATION_CREDENTIALS=~/a3m-keys/service-account.json node ../tools/set-admin-claim.js admin@example.com
 // بعدها على الأدمن تسجيل الخروج والدخول من جديد لتصله الصلاحية.
 // ============================================================
 const admin = require("../functions/node_modules/firebase-admin");

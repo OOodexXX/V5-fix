@@ -15,7 +15,8 @@
    ```
    cd functions && npm install && cd ..
    # نزّل service-account.json من Firebase Console → Project settings → Service accounts
-   GOOGLE_APPLICATION_CREDENTIALS=./service-account.json node tools/set-admin-claim.js بريدك@example.com
+   # واحفظه خارج مجلد المشروع، في ~/a3m-keys/ (أي C:\Users\<you>\a3m-keys\)
+   GOOGLE_APPLICATION_CREDENTIALS=~/a3m-keys/service-account.json node tools/set-admin-claim.js بريدك@example.com
    ```
    ثم سجّل خروج ودخول في `admin.html`.
 4. **انشر القواعد:** `firebase deploy --only firestore:rules,storage`
