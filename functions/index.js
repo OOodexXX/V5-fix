@@ -227,6 +227,7 @@ exports.placeOrder = onCall(CALL_OPTS, async (req) => {
 // 3. attachDesignFile
 // ─────────────────────────────────────────────────────────────
 exports.attachDesignFile = onCall(CALL_OPTS, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "يلزم تسجيل الدخول");
   const orderId = String(req.data?.orderId || "");
   const url = String(req.data?.url || "");
   const name = String(req.data?.name || "").slice(0, 120);
@@ -239,6 +240,7 @@ exports.attachDesignFile = onCall(CALL_OPTS, async (req) => {
     const s = await tx.get(ref);
     if (!s.exists) throw new HttpsError("not-found", "الطلب غير موجود");
     const o = s.data();
+    if (o.userId !== req.auth.uid) throw new HttpsError("permission-denied", "لا تملك هذا الطلب");
     const age = Date.now() - (o.createdAt?.toMillis?.() || 0);
     if (age > 2 * 60 * 60 * 1000) throw new HttpsError("failed-precondition", "انتهت مهلة إرفاق الملف");
     if (o.designFileUrl) throw new HttpsError("already-exists", "يوجد ملف مرفق مسبقاً");
@@ -411,6 +413,7 @@ exports.aiChat = onRequest(
 exports.createChargilyPayment = onCall(
   { ...CALL_OPTS, secrets: ["CHARGILY_API_KEY"] },
   async (req) => {
+    if (!req.auth) throw new HttpsError("unauthenticated", "يلزم تسجيل الدخول");
     const orderId = String(req.data?.orderId || "");
     if (!/^A3M-[A-Z0-9-]{6,40}$/.test(orderId)) bad("رقم طلب غير صالح");
     await rateLimit("pay:" + clientIp(req), 10, 60 * 60 * 1000);
@@ -419,6 +422,12 @@ exports.createChargilyPayment = onCall(
     const s = await ref.get();
     if (!s.exists) throw new HttpsError("not-found", "الطلب غير موجود");
     const o = s.data();
+    const privateSnap = await db.collection("orderPrivate").doc(orderId).get();
+    if (!privateSnap.exists || privateSnap.get("uid") !== req.auth.uid)
+      throw new HttpsError("permission-denied", "لا تملك هذا الطلب");
+    const amount = Number(privateSnap.get("pricing")?.total);
+    if (!Number.isFinite(amount) || amount <= 0)
+      throw new HttpsError("failed-precondition", "سعر الطلب غير متاح");
     if (o.status !== "pending_payment" || o.payment?.method !== "chargily")
       throw new HttpsError("failed-precondition", "الطلب غير قابل للدفع");
 
@@ -427,7 +436,7 @@ exports.createChargilyPayment = onCall(
     let res;
     try {
       res = await axios.post(`${CHARGILY_API}/checkouts`, {
-        amount: o.pricing.total,                 // من قاعدة البيانات
+        amount,                                  // من مستند التسعير الخاص المحمي
         currency: "dzd",
         success_url: `${SITE_URL}/pages/success.html?ref=${orderId}&paid=1`,
         failure_url: `${SITE_URL}/pages/checkout.html?ref=${orderId}&failed=1`,
@@ -464,15 +473,18 @@ exports.chargilyWebhook = onRequest({ secrets: ["CHARGILY_WEBHOOK_SECRET"] }, as
     if (!orderId) return res.status(200).send("OK");
 
     const ref = db.collection("orders").doc(orderId);
+    const privateRef = db.collection("orderPrivate").doc(orderId);
     await db.runTransaction(async (tx) => {
       const s = await tx.get(ref);
-      if (!s.exists) return;
+      const privateSnap = await tx.get(privateRef);
+      if (!s.exists || !privateSnap.exists) return;
       const o = s.data();
+      const expectedAmount = Number(privateSnap.data().pricing?.total);
       if (o.status !== "pending_payment") return; // يمنع إعادة التنفيذ وتغيير حالة طلب مدفوع
 
       if (event.type === "checkout.paid") {
-        if (Number(event.data.amount) !== Number(o.pricing.total)) {
-          console.error(`Amount mismatch for ${orderId}: ${event.data.amount} vs ${o.pricing.total}`);
+        if (!Number.isFinite(expectedAmount) || Number(event.data.amount) !== expectedAmount) {
+          console.error(`Amount mismatch for ${orderId}: ${event.data.amount} vs ${expectedAmount}`);
           tx.update(ref, { status: "payment_review", reviewNote: "amount mismatch" });
           return;
         }
