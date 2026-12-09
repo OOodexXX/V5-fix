@@ -56,6 +56,12 @@ onAuthStateChanged(auth, async (fbUser) => {
     refreshUI();
     return;
   }
+  // Guest checkout uses Firebase Anonymous Auth; do not present it as a store profile.
+  if (fbUser.isAnonymous) {
+    setUser(null);
+    refreshUI();
+    return;
+  }
   let profile = {};
   try {
     const snap = await getDoc(doc(db, "users", fbUser.uid));
