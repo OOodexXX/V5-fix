@@ -1740,6 +1740,7 @@ window._saveOrderToFirestore = async function(order) {
     linePrices: order.cart.map(function(line) {
       return { id: line.id, price: line.price, qty: line.qty };
     }),
+    payments: [],
     createdAt: serverTimestamp(),
   });
 
