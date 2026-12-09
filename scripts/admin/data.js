@@ -55,12 +55,29 @@ export const currentEmail = () => auth.currentUser?.email || "";
 
 // ───── الطلبات ─────
 // نجيب آخر N طلب بس (بدل كل الطلبات من أول يوم)، وزر "تحميل المزيد" يزيد N.
-export function watchOrders(max, onData, onError) {
+export function watchOrders(max, onData, onError, includePrivateCustomer = false) {
   const q = query(collection(db, "orders"), orderBy("createdAt", "desc"), limit(max));
-  return onSnapshot(q, (snap) => {
+  return onSnapshot(q, async (snap) => {
     const added = [];
     snap.docChanges().forEach((ch) => { if (ch.type === "added") added.push(ch.doc.id); });
-    onData(snap.docs.map((d) => ({ ...d.data(), id: d.id })), added, snap.metadata.hasPendingWrites);
+    const orders = await Promise.all(snap.docs.map(async (d) => {
+      const order = { ...d.data(), id: d.id };
+      const legacyCustomer = order.customer;
+      // Never pass legacy/public customer data to designer or production roles.
+      delete order.customer;
+      if (includePrivateCustomer) {
+        try {
+          const privateSnap = await getDoc(doc(db, "orderPrivate", d.id));
+          if (privateSnap.exists()) order.customer = privateSnap.get("customer") || {};
+          else if (legacyCustomer) order.customer = legacyCustomer; // visible only to office roles during migration
+        } catch (e) {
+          console.warn("private customer record unavailable:", d.id, e && e.code);
+          if (legacyCustomer) order.customer = legacyCustomer; // visible only to office roles during migration
+        }
+      }
+      return order;
+    }));
+    onData(orders, added, snap.metadata.hasPendingWrites);
   }, onError);
 }
 
