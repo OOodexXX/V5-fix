@@ -169,6 +169,7 @@ export async function deleteOrderForever(orderId) {
   const refs = [...await refsWithParts(orderId, "files"), ...await refsWithParts(orderId, "proofs")];
   const msgs = await getDocs(collection(db, "orders", orderId, "messages"));
   msgs.docs.forEach((d) => refs.push(d.ref));
+  refs.push(doc(db, "orderPrivate", orderId));
   await deleteRefs(refs);
   await deleteDoc(doc(db, "orders", orderId));
 }
