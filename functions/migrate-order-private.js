@@ -66,12 +66,14 @@ async function main() {
           customer: order.customer || existing.customer || {},
           pricing: order.pricing || existing.pricing || {},
           linePrices,
+          payments: order.payments || existing.payments || [],
           createdAt: order.createdAt || existing.createdAt || FieldValue.serverTimestamp(),
           migratedAt: FieldValue.serverTimestamp(),
         },
         publicData: {
           customer: FieldValue.delete(),
           pricing: FieldValue.delete(),
+          payments: FieldValue.delete(),
           ...(hasLinePrices ? { cart: publicCart(cart) } : {}),
         },
       };
