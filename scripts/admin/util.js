@@ -176,10 +176,16 @@ export const orderTotal = (o) => Number(o.pricing?.total) || 0;
 
 // ───── الدفعات ─────
 // payments = [{ id, amount, method, note, at, by }] على الطلب.
-// الطلبات القديمة (بدون payments): المُسلَّم أو المكتوب عليه "مدفوع" = مدفوع كامل، غيره = ما دفع شي.
+// السجل القديم أو الفارغ: المدفوع إلكترونياً أو المُسلَّم = مدفوع كامل، غيره = ما دفع شي.
 export const hasPaymentLog = (o) => Array.isArray(o.payments);
 export function paidOf(o) {
-  if (hasPaymentLog(o)) return o.payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  if (hasPaymentLog(o)) {
+    const logged = o.payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    // New orders begin with an explicit empty ledger; preserve the established
+    // full-payment convention for a paid card checkout or delivered COD order.
+    if (logged === 0 && (o.payment?.status === "paid" || statusOf(o) === "delivered")) return orderTotal(o);
+    return logged;
+  }
   return o.payment?.status === "paid" || statusOf(o) === "delivered" ? orderTotal(o) : 0;
 }
 /** الباقي على الزبون (الملغي والمرتجع ما عليه شي) */

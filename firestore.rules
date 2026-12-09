@@ -65,8 +65,11 @@ service cloud.firestore {
     function validPayEntry(p) {
       return p is map
         && p.keys().hasOnly(['id', 'amount', 'method', 'note', 'at', 'by'])
+        && p.id is string && p.id.size() > 0 && p.id.size() <= 40
         && p.amount is number && p.amount > 0 && p.amount <= 50000000
+        && p.method is string && p.method.size() <= 30
         && p.get('note', '') is string && p.get('note', '').size() <= 200
+        && p.at is timestamp
         && p.by == myEmail();
     }
     function validPayments() {
@@ -78,10 +81,45 @@ service cloud.firestore {
                     && newPays()[0:oldPays().size()] == oldPays()
                     && validPayEntry(newPays()[oldPays().size()]))));
     }
+    function validManualPayments() {
+      return !('payments' in request.resource.data)
+        || (request.resource.data.payments is list
+            && (request.resource.data.payments.size() == 0
+                || (request.resource.data.payments.size() == 1
+                    && validPayEntry(request.resource.data.payments[0]))));
+    }
     function validOrderId(id) { return id.matches('^A3M-[A-Z0-9-]{6,40}$'); }
     function orderPath(id)   { return /databases/$(database)/documents/orders/$(id); }
+    function privateOrderPath(id) { return /databases/$(database)/documents/orderPrivate/$(id); }
     function orderExists(id) { return exists(orderPath(id)); }
+    // Order numbers are identifiers, not passwords. Customer reads require Firebase Auth ownership.
+    function isOrderCustomer(id) {
+      return signedIn() && validOrderId(id) && orderExists(id)
+        && get(orderPath(id)).data.get('userId', '') == request.auth.uid;
+    }
+    function isOrderCustomerAfter(id) {
+      return signedIn() && validOrderId(id)
+        && getAfter(orderPath(id)).data.get('userId', '') == request.auth.uid;
+    }
     function validStatus(s)  { return s in ['pending','pending_payment','confirmed','printing','ready','shipped','delivered','cancelled','returned']; }
+    function movingIntoProduction() {
+      return resource.data.get('status', '') in ['pending', 'pending_payment']
+        && request.resource.data.get('status', '') in ['confirmed', 'printing', 'ready', 'shipped', 'delivered'];
+    }
+    function priceSafeToConfirm() {
+      return !movingIntoProduction()
+        || resource.data.get('source', '') == 'manual'
+        || resource.data.get('priceReviewed', false) == true;
+    }
+    function validPriceReviewUpdate() {
+      return !changes().hasAny(['priceReviewed', 'priceReviewBy', 'priceReviewAt', 'priceReviewNote'])
+        || ((isAdmin() || role() == 'manager')
+            && request.resource.data.priceReviewed == true
+            && request.resource.data.priceReviewBy == myEmail()
+            && request.resource.data.priceReviewAt == request.time
+            && request.resource.data.get('priceReviewNote', '') is string
+            && request.resource.data.get('priceReviewNote', '').size() <= 500);
+    }
 
     // ───────── طلب الزبون من صفحة الدفع ─────────
     function validCustomer(c) {
@@ -92,6 +130,17 @@ service cloud.firestore {
         && c.get('wilaya', '') is string && c.get('wilaya', '').size() <= 60
         && c.get('city', '') is string && c.get('city', '').size() <= 80
         && c.address is string && c.address.size() > 0 && c.address.size() <= 400
+        && c.get('notes', '') is string && c.get('notes', '').size() <= 1000;
+    }
+    function validManualCustomer(c) {
+      return c is map
+        && c.keys().hasOnly(['name', 'phone', 'wilaya', 'city', 'address', 'email', 'notes'])
+        && c.name is string && c.name.size() > 0 && c.name.size() <= 100
+        && c.get('phone', '') is string && c.get('phone', '').size() <= 20
+        && c.get('wilaya', '') is string && c.get('wilaya', '').size() <= 60
+        && c.get('city', '') is string && c.get('city', '').size() <= 80
+        && c.get('address', '') is string && c.get('address', '').size() <= 400
+        && c.get('email', '') is string && c.get('email', '').size() <= 120
         && c.get('notes', '') is string && c.get('notes', '').size() <= 1000;
     }
     function codePath(code) { return /databases/$(database)/documents/discountCodes/$(code); }
@@ -160,72 +209,102 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ───────── معلومات الزبون الخاصة ─────────
+    // Private contact details are isolated from production/designer-readable order documents.
+    match /orderPrivate/{orderId} {
+      allow get: if isOffice() || isOrderCustomer(orderId);
+      allow list: if isOffice();
+      // Web checkout and staff-created manual orders both write a public/private pair atomically.
+      allow create: if request.resource.data.keys().hasOnly(['uid', 'customer', 'pricing', 'linePrices', 'createdAt', 'payments'])
+        && request.resource.data.linePrices is list
+        && request.resource.data.linePrices.size() == getAfter(orderPath(orderId)).data.cart.size()
+        && request.resource.data.createdAt == request.time
+        && (
+          (isOrderCustomerAfter(orderId)
+            && request.resource.data.uid == request.auth.uid
+            && (!('payments' in request.resource.data)
+                || (request.resource.data.payments is list && request.resource.data.payments.size() == 0))
+            && validCustomer(request.resource.data.customer)
+            && validPricing(request.resource.data.pricing))
+          ||
+          ((isAdmin() || role() == 'manager')
+            && getAfter(orderPath(orderId)).data.get('source', '') == 'manual'
+            && getAfter(orderPath(orderId)).data.get('createdBy', '') == myEmail()
+            && request.resource.data.uid == null
+            && validManualCustomer(request.resource.data.customer)
+            && request.resource.data.pricing is map
+            && request.resource.data.pricing.get('total', -1) is number
+            && request.resource.data.pricing.total >= 0
+            && request.resource.data.pricing.total <= 50000000
+            && validManualPayments())
+        );
+      allow update: if isAdmin()
+        || ((role() == 'manager' || role() == 'support')
+            && changes().hasOnly(['payments'])
+            && validPayments());
+      allow delete: if isAdmin();
+    }
+
     // ───────── الطلبات ─────────
     match /orders/{orderId} {
-      // get بمعرّف الطلب (الزبون يتابع طلبه من chat.html). list للأدمن أو لصاحب الحساب فقط.
-      allow get:  if validOrderId(orderId) || isAdmin();
+      // Order ID alone never grants read access.
+      allow get:  if isStaff() || (signedIn() && resource.data.get('userId', '') == request.auth.uid);
       allow list: if isStaff()
                   || (signedIn() && resource.data.userId == request.auth.uid);
 
       // طلب الزبون (pages/checkout.html): شكل صارم + حساب المجموع والخصم.
       // (لو SERVER_ORDERS=true على خطة Blaze: اجعلها false)
-      allow create: if validOrderId(orderId)
+      allow create: if signedIn() && validOrderId(orderId)
         && request.resource.data.keys().hasOnly(
-             ['id','status','createdAt','customer','payment','cart','pricing','statusHistory','userId','filesExpected'])
+             ['id','status','createdAt','payment','cart','statusHistory','userId','filesExpected','priceReviewed'])
         && request.resource.data.keys().hasAll(
-             ['id','status','createdAt','customer','payment','cart','pricing','statusHistory'])
+             ['id','status','createdAt','payment','cart','statusHistory','userId','priceReviewed'])
         && request.resource.data.id == orderId
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time
-        && validCustomer(request.resource.data.customer)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.priceReviewed == false
         && request.resource.data.payment is map
         && request.resource.data.payment.keys().hasOnly(['method', 'status'])
         && request.resource.data.payment.method in ['cod', 'ccp']
         && request.resource.data.payment.status == 'pending'
         && request.resource.data.cart is list
         && request.resource.data.cart.size() >= 1 && request.resource.data.cart.size() <= 40
-        && validPricing(request.resource.data.pricing)
+        && validPricing(getAfter(privateOrderPath(orderId)).data.pricing)
         && request.resource.data.statusHistory is list
         && request.resource.data.statusHistory.size() == 1
         && request.resource.data.statusHistory[0] is map
         && request.resource.data.statusHistory[0].keys().hasOnly(['status', 'at'])
         && request.resource.data.statusHistory[0].status == 'pending'
-        && (!('filesExpected' in request.resource.data)
-            || (request.resource.data.filesExpected is int
-                && request.resource.data.filesExpected >= 0 && request.resource.data.filesExpected <= 20))
-        && (!('userId' in request.resource.data)
-            || request.resource.data.userId == null
-            || (signedIn() && request.resource.data.userId == request.auth.uid));
+        && request.resource.data.filesExpected is int
+        && request.resource.data.filesExpected >= 0 && request.resource.data.filesExpected <= 20;
 
-      // طلب يدوي من اللوحة (المالك والمدير بس): أي حالة، بس لازم source = manual ومين سواه
+      // Manual order: private customer/pricing fields are written to orderPrivate in the same batch.
       allow create: if (isAdmin() || role() == 'manager')
         && validOrderId(orderId)
         && request.resource.data.id == orderId
         && request.resource.data.source == 'manual'
         && request.resource.data.createdBy == myEmail()
+        && request.resource.data.userId == null
         && request.resource.data.keys().hasOnly(
-             ['id','status','createdAt','updatedAt','customer','payment','cart','pricing','statusHistory','userId',
-              'source','createdBy','adminNote','assignedTo','assignedAt','payments'])
+             ['id','status','createdAt','updatedAt','payment','cart','statusHistory','userId',
+              'source','createdBy','adminNote','assignedTo','assignedAt'])
         && request.resource.data.status in ['pending','pending_payment','confirmed','printing','ready','shipped','delivered','cancelled','returned']
-        && request.resource.data.customer.name is string
-        && request.resource.data.customer.name.size() > 0 && request.resource.data.customer.name.size() <= 100
         && request.resource.data.cart is list
-        && request.resource.data.cart.size() >= 1 && request.resource.data.cart.size() <= 60
-        && request.resource.data.pricing.total is number
-        && request.resource.data.pricing.total >= 0 && request.resource.data.pricing.total <= 50000000;
+        && request.resource.data.cart.size() >= 1 && request.resource.data.cart.size() <= 60;
 
       // التعديل حسب الرتبة، والحذف النهائي للمالك بس
       // assignedTo = إيميل العامل الماسك الطلب (الخدمة تعيّن أي أحد، المطبعة تمسكه لنفسها بس)
       // المالك: أي شي. المدير: ما يعدّل الأسعار ولا المنتجات ولا بيانات الزبون، والدفعات يضيف بس.
-      allow update: if (isAdmin() && validDesign())
+      allow update: if (isAdmin() && validDesign() && validPriceReviewUpdate() && priceSafeToConfirm())
         || (role() == 'manager'
-            && changes().hasOnly(['status', 'statusHistory', 'updatedAt', 'adminNote', 'adminUnread', 'assignedTo', 'assignedAt', 'payments', 'design', 'archived'])
+            && changes().hasOnly(['status', 'statusHistory', 'updatedAt', 'adminNote', 'adminUnread', 'assignedTo', 'assignedAt', 'design', 'archived', 'priceReviewed', 'priceReviewBy', 'priceReviewAt', 'priceReviewNote'])
             && validStatus(request.resource.data.get('status', 'pending'))
-            && validPayments() && validDesign())
+            && validDesign() && priceSafeToConfirm())
         || (role() == 'support'
-            && changes().hasOnly(['status', 'statusHistory', 'updatedAt', 'adminNote', 'adminUnread', 'assignedTo', 'assignedAt', 'payments', 'design'])
+            && changes().hasOnly(['status', 'statusHistory', 'updatedAt', 'adminNote', 'adminUnread', 'assignedTo', 'assignedAt', 'design'])
             && validStatus(request.resource.data.get('status', 'pending'))
-            && validPayments() && validDesign())
+            && validPayments() && validDesign() && priceSafeToConfirm())
         || (role() == 'production'
             && changes().hasOnly(['status', 'statusHistory', 'updatedAt'])
             && resource.data.get('status', '') in ['confirmed', 'printing', 'ready']
@@ -244,25 +323,41 @@ service cloud.firestore {
 
       // ───────── رسائل الشات ─────────
       match /messages/{msgId} {
-        allow get, list: if validOrderId(orderId) || isOffice();
+        allow get, list: if isOffice() || isOrderCustomer(orderId);
 
-        // الزبون: نص، أو ملف مرفوع لنفس الطلب (fileId = رقم الملف في orders/{id}/files)
-        allow create:
-          if isOffice()
-          || (request.resource.data.role == 'customer'
-              && validOrderId(orderId)
-              && orderExists(orderId)
-              && request.resource.data.keys().hasOnly(
-                   ['text','role','createdAt','read','fileId','fileType'])
-              && request.resource.data.text is string
-              && request.resource.data.text.size() <= 2000
-              && request.resource.data.createdAt == request.time
-              && request.resource.data.read == false
-              && (!('fileId' in request.resource.data)
-                  || (request.resource.data.fileId is string
-                      && request.resource.data.fileId.matches('^[A-Za-z0-9]{1,40}$')
-                      && exists(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId))
-                      && request.resource.data.get('fileType', '') in ['image', 'file'])));
+        // Office staff messages are tightly shaped and can only reference their own uploaded chat files.
+        allow create: if
+          (isOffice()
+            && request.resource.data.keys().hasOnly(['text','role','createdAt','read','fileId','fileType'])
+            && request.resource.data.keys().hasAll(['text','role','createdAt','read'])
+            && request.resource.data.role == 'admin'
+            && request.resource.data.text is string
+            && request.resource.data.text.size() <= 2000
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.read == true
+            && (!('fileId' in request.resource.data)
+                || (request.resource.data.fileId is string
+                    && request.resource.data.fileId.matches('^[A-Za-z0-9]{1,40}$')
+                    && exists(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId))
+                    && get(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId)).data.by == myEmail()
+                    && get(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId)).data.kind == 'chat'
+                    && request.resource.data.get('fileType', '') in ['image', 'file'])))
+          ||
+          (request.resource.data.role == 'customer'
+            && isOrderCustomer(orderId)
+            && request.resource.data.keys().hasOnly(
+                 ['text','role','createdAt','read','fileId','fileType'])
+            && request.resource.data.text is string
+            && request.resource.data.text.size() <= 2000
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.read == false
+            && (!('fileId' in request.resource.data)
+                || (request.resource.data.fileId is string
+                    && request.resource.data.fileId.matches('^[A-Za-z0-9]{1,40}$')
+                    && exists(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId))
+                    && get(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId)).data.by == 'customer'
+                    && get(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId)).data.kind == 'chat'
+                    && request.resource.data.get('fileType', '') in ['image', 'file'])));
 
         allow update, delete: if isAdmin();
       }
@@ -273,9 +368,9 @@ service cloud.firestore {
       // الزبون: ملفه من صفحة الدفع (design) وملفات المصمم (print/source) ومرفقات الشات.
       // الفريق: مرفقات الشات باسمه. القراءة: بمعرّف الطلب + معرّف الملف، أو الفريق.
       match /files/{fileId} {
-        allow get: if validOrderId(orderId) || isStaff();
+        allow get: if isOrderCustomer(orderId) || isStaff();
         allow list: if isStaff();
-        allow create: if validOrderId(orderId)
+        allow create: if (isOrderCustomer(orderId) || isStaff())
           && orderExists(orderId)
           && request.resource.data.keys().hasOnly(['name', 'type', 'size', 'parts', 'kind', 'by', 'at', 'item', 'face', 'dpi'])
           && request.resource.data.keys().hasAll(['name', 'type', 'size', 'parts', 'kind', 'by', 'at'])
@@ -288,20 +383,23 @@ service cloud.firestore {
           && request.resource.data.get('item', '') is string && request.resource.data.get('item', '').size() <= 60
           && request.resource.data.get('face', '') is string && request.resource.data.get('face', '').size() <= 20
           && request.resource.data.get('dpi', 0) is int && request.resource.data.get('dpi', 0) <= 1200
-          && ((request.resource.data.by == 'customer' && request.resource.data.kind in ['design', 'print', 'source', 'chat'])
+          && ((isOrderCustomer(orderId) && request.resource.data.by == 'customer' && request.resource.data.kind in ['design', 'print', 'source', 'chat'])
               || (isStaff() && request.resource.data.by == myEmail() && request.resource.data.kind == 'chat'));
         allow delete: if isAdmin() || role() == 'manager';
 
         match /parts/{part} {
-          allow get, list: if validOrderId(orderId) || isStaff();
-          allow create: if validOrderId(orderId)
+          allow get, list: if isOrderCustomer(orderId) || isStaff();
+          allow create: if (isOrderCustomer(orderId) || isStaff())
             && part.matches('^00[0-5]$')
             && orderExists(orderId)
             && !exists(/databases/$(database)/documents/orders/$(orderId)/files/$(fileId))
             && request.resource.data.keys().hasOnly(['data'])
             && request.resource.data.data is bytes
             && request.resource.data.data.size() <= 921600;
-          allow delete: if isAdmin() || role() == 'manager';
+          // Customers may clean up only chunks with no finalized metadata document.
+          allow delete: if isAdmin() || role() == 'manager'
+            || (isOrderCustomer(orderId)
+                && !exists(/databases/$(database)/documents/orders/$(orderId)/files/$(fileId)));
         }
       }
 

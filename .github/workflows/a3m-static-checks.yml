@@ -1,0 +1,39 @@
+name: A3M static checks
+
+on:
+  push:
+    branches:
+      - hardening/security-and-reliability
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    paths:
+      - "functions/**"
+      - "scripts/**"
+      - "pages/**"
+      - "firestore.rules"
+      - ".github/workflows/a3m-static-checks.yml"
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Install Cloud Functions dependencies
+        run: npm ci --prefix functions
+      - name: Check Cloud Functions JavaScript syntax
+        run: npm run check --prefix functions
+      - name: Check patch whitespace
+        run: git diff --check origin/main...HEAD
+      - name: Validate Functions package metadata
+        run: node -e "JSON.parse(require('fs').readFileSync('functions/package.json', 'utf8')); JSON.parse(require('fs').readFileSync('functions/package-lock.json', 'utf8'));"

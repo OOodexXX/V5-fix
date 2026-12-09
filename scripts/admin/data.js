@@ -55,12 +55,60 @@ export const currentEmail = () => auth.currentUser?.email || "";
 
 // ───── الطلبات ─────
 // نجيب آخر N طلب بس (بدل كل الطلبات من أول يوم)، وزر "تحميل المزيد" يزيد N.
-export function watchOrders(max, onData, onError) {
+export function watchOrders(max, onData, onError, includePrivateCustomer = false) {
   const q = query(collection(db, "orders"), orderBy("createdAt", "desc"), limit(max));
-  return onSnapshot(q, (snap) => {
+  let snapshotSequence = 0;
+  return onSnapshot(q, async (snap) => {
+    const sequence = ++snapshotSequence;
     const added = [];
     snap.docChanges().forEach((ch) => { if (ch.type === "added") added.push(ch.doc.id); });
-    onData(snap.docs.map((d) => ({ ...d.data(), id: d.id })), added, snap.metadata.hasPendingWrites);
+    const orders = await Promise.all(snap.docs.map(async (d) => {
+      const order = { ...d.data(), id: d.id };
+      const legacyCustomer = order.customer;
+      const legacyPricing = order.pricing;
+      const legacyPayments = order.payments;
+      const legacyCart = order.cart || [];
+      // Strip sensitive fields from the objects sent to designer/production UI.
+      delete order.customer;
+      delete order.pricing;
+      delete order.payments;
+      order.cart = legacyCart.map((line) => {
+        const safeLine = { ...line };
+        delete safeLine.price;
+        return safeLine;
+      });
+      if (includePrivateCustomer) {
+        try {
+          const privateSnap = await getDoc(doc(db, "orderPrivate", d.id));
+          if (privateSnap.exists()) {
+            order.customer = privateSnap.get("customer") || {};
+            order.pricing = privateSnap.get("pricing") || {};
+            const privatePayments = privateSnap.get("payments");
+            if (Array.isArray(privatePayments)) order.payments = privatePayments;
+            const linePrices = privateSnap.get("linePrices") || [];
+            order.cart = order.cart.map((line, index) => ({
+              ...line,
+              price: Number(linePrices[index]?.price) || 0,
+            }));
+          } else {
+            // Legacy orders are visible only to office roles until migration completes.
+            if (legacyCustomer) order.customer = legacyCustomer;
+            if (legacyPricing) order.pricing = legacyPricing;
+            if (legacyPayments) order.payments = legacyPayments;
+            order.cart = legacyCart;
+          }
+        } catch (e) {
+          console.warn("private order record unavailable:", d.id, e && e.code);
+          if (legacyCustomer) order.customer = legacyCustomer;
+          if (legacyPricing) order.pricing = legacyPricing;
+          if (legacyPayments) order.payments = legacyPayments;
+          order.cart = legacyCart;
+        }
+      }
+      return order;
+    }));
+    if (sequence !== snapshotSequence) return; // ignore stale async private-record reads
+    onData(orders, added, snap.metadata.hasPendingWrites);
   }, onError);
 }
 
@@ -73,6 +121,17 @@ export function setOrderStatus(orderId, status, note) {
     status,
     updatedAt: serverTimestamp(),
     statusHistory: arrayUnion(historyEntry(status, note)),
+  });
+}
+
+/** Only the owner/manager may explicitly approve a customer's submitted price. */
+export function reviewOrderPrice(orderId, note = "") {
+  return updateDoc(doc(db, "orders", orderId), {
+    priceReviewed: true,
+    priceReviewBy: currentEmail().toLowerCase(),
+    priceReviewAt: serverTimestamp(),
+    priceReviewNote: String(note || "").trim().slice(0, 500),
+    updatedAt: serverTimestamp(),
   });
 }
 
@@ -119,6 +178,7 @@ export async function deleteOrderForever(orderId) {
   const refs = [...await refsWithParts(orderId, "files"), ...await refsWithParts(orderId, "proofs")];
   const msgs = await getDocs(collection(db, "orders", orderId, "messages"));
   msgs.docs.forEach((d) => refs.push(d.ref));
+  refs.push(doc(db, "orderPrivate", orderId));
   await deleteRefs(refs);
   await deleteDoc(doc(db, "orders", orderId));
 }
@@ -319,18 +379,36 @@ export async function createManualOrder(order, { at = null, assignToMe = false, 
   const when = at ? Timestamp.fromDate(at) : serverTimestamp();
   const history = [{ status: order.status, note: tr("طلب يدوي"), by, at: at ? Timestamp.fromDate(at) : Timestamp.now() }];
   if (assignToMe) history.push({ status: "assigned", note: by, by, at: Timestamp.now() });
-  await setDoc(doc(db, "orders", order.id), {
-    ...order,
+
+  const { customer, pricing, cart: items, ...publicOrder } = order;
+  const orderRef = doc(db, "orders", order.id);
+  const privateRef = doc(db, "orderPrivate", order.id);
+  const batch = writeBatch(db);
+
+  batch.set(orderRef, {
+    ...publicOrder,
+    cart: (items || []).map((line) => {
+      const clean = { ...line };
+      delete clean.price;
+      return clean;
+    }),
     source: "manual", createdBy: by, userId: null,
     createdAt: when, updatedAt: serverTimestamp(),
     statusHistory: history,
     ...(assignToMe ? { assignedTo: by, assignedAt: serverTimestamp() } : {}),
-    // سجل الدفعات يبدأ من أول يوم (حتى لو فاضي) عشان "كم دفع / كم باقي" يكون دقيق
+  });
+  batch.set(privateRef, {
+    uid: null,
+    customer: customer || {},
+    pricing: pricing || {},
+    linePrices: (items || []).map((line) => ({ id: String(line.id || ""), price: Number(line.price) || 0, qty: Number(line.qty) || 1 })),
     payments: paidNow > 0 ? [{
       id: Date.now().toString(36), amount: Math.round(Number(paidNow) * 100) / 100, method: order.payment?.method || "",
       note: tr("عند الطلب"), at: at ? Timestamp.fromDate(at) : Timestamp.now(), by,
     }] : [],
+    createdAt: serverTimestamp(),
   });
+  await batch.commit();
   return order.id;
 }
 
@@ -342,13 +420,13 @@ export function addPayment(orderId, current, { amount, method = "", note = "", a
     amount: Math.round(Number(amount) * 100) / 100, method: String(method).slice(0, 30), note: String(note).slice(0, 200),
     at: at ? Timestamp.fromDate(at) : Timestamp.now(), by: currentEmail().toLowerCase(),
   };
-  // arrayUnion: الدفعة تنضاف للسجل على السيرفر، فما تمسح دفعة سجّلها أحد ثاني في نفس اللحظة.
-  // firestore.rules: غير المالك يقدر يضيف بس (ما يعدّل ولا يحذف).
-  return updateDoc(doc(db, "orders", orderId), { payments: arrayUnion(entry), updatedAt: serverTimestamp() });
+  // Payment entries live in orderPrivate so production/design roles cannot read amounts.
+  // arrayUnion prevents concurrent additions from overwriting one another.
+  return updateDoc(doc(db, "orderPrivate", orderId), { payments: arrayUnion(entry) });
 }
-/** يكتب سجل الدفعات كامل: الحذف للمالك بس، و [] لبدء سجل لطلب قديم */
+/** Replaces the payment log (owner only), or initializes it for an older order. */
 export const setPayments = (orderId, payments) =>
-  updateDoc(doc(db, "orders", orderId), { payments, updatedAt: serverTimestamp() });
+  updateDoc(doc(db, "orderPrivate", orderId), { payments });
 
 // ───── ملف كل مجموعة: groupAssets/{مجموعة}/files/{id} (+ parts مثل ملفات الدردشة) ─────
 export const groupId = (name) => "g_" + String(name).trim().toLowerCase().replace(/[\/\s.#$\[\]]+/g, "_").slice(0, 80);

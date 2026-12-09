@@ -2298,11 +2298,22 @@
   }
   function storeOrderFiles(itemId, pack) {
     var faces = P().faces.filter(function (f) { return FD(f.id).els.length || FD(f.id).bg; });
+    if (!faces.length) return Promise.reject(new Error("لا يوجد وجه يحتوي على تصميم للطباعة."));
     var jobs = faces.map(function (f) {
-      return printBlob(f.id).then(function (r) { if (r) return kvSet("print:" + itemId + ":" + f.id, r); });
+      return printBlob(f.id).then(function (r) {
+        if (!r || !r.blob || !r.blob.size) throw new Error("تعذّر إنشاء ملف الطباعة للوجه: " + f.name);
+        if (r.blob.size > ORDER_FILE_MAX) throw new Error("ملف الطباعة تجاوز حد 5MB للوجه: " + f.name);
+        return kvSet("print:" + itemId + ":" + f.id, r);
+      });
     });
     jobs.push(kvSet("src:" + itemId, pack));
-    return Promise.all(jobs).catch(function (e) { console.warn("order files:", e); });
+    return Promise.allSettled(jobs).then(function (results) {
+      var failed = results.find(function (r) { return r.status === "rejected"; });
+      if (!failed) return true;
+      var cleanup = faces.map(function (f) { return kvDel("print:" + itemId + ":" + f.id).catch(function () {}); });
+      cleanup.push(kvDel("src:" + itemId).catch(function () {}));
+      return Promise.all(cleanup).then(function () { throw failed.reason || new Error("تعذّر حفظ ملفات التصميم."); });
+    });
   }
   // نمسح ملفات منتجات انشالت من السلة (تاخذ مساحة على الجهاز)
   function pruneOrderFiles() {
@@ -2322,26 +2333,46 @@
     var q = qualityReport();
     return new Promise(function (resolve) {
       var go = function () {
-        var pr = calcPrice(), p = P();
-        if (!D.designId) D.designId = uid("d");
-        var thumb = mockup(p.faces[0].id, 300, { square: true, bg: true }).toDataURL("image/jpeg", 0.85);
-        var item = {
-          id: "custom-design-" + Date.now(), name: "تصميم مخصص — " + p.name, emoji: "🎨", price: pr.total, qty: 1,
-          imgUrl: thumb, isCustom: true, prodType: D.productId, garmentColor: D.color, designId: D.designId,
-          designName: D.name, faces: p.faces.filter(function (f) { return FD(f.id).els.length; }).map(function (f) { return f.id; }),
-          designedAt: new Date().toISOString()
-        };
-        // نحفظ نسخة التصميم كاملة على الجهاز حتى نقدر نرجع لها
-        var pack = packDesign(); pack.name = D.name; pack.thumb = thumb;
-        kvSet("design:" + D.designId, pack).catch(function () {});
-        var KEY = "a3m_cart";
-        try { var cart = JSON.parse(localStorage.getItem(KEY) || "[]"); cart.push(item); localStorage.setItem(KEY, JSON.stringify(cart)); }
-        catch (e) { toast("تعذّر الإضافة للسلة (مساحة المتصفح ممتلئة)", "error"); resolve(false); return; }
-        if (Array.isArray(window.cart)) window.cart.push(item);
-        if (typeof window.updateCart === "function") { try { window.updateCart(); } catch (e) {} }
-        toast("🛒 تمت الإضافة للسلة — " + fmtDzd(pr.total), "ok");
-        // ملف الطباعة ومشروع التصميم لهذا المنتج (صفحة الدفع ترفعها مع الطلب)
-        storeOrderFiles(item.id, pack).then(function () { resolve(true); });
+        (async function () {
+          var item = null;
+          try {
+            var pr = calcPrice(), p = P();
+            if (!D.designId) D.designId = uid("d");
+            var thumb = mockup(p.faces[0].id, 300, { square: true, bg: true }).toDataURL("image/jpeg", 0.85);
+            var usedFaces = p.faces.filter(function (f) { return FD(f.id).els.length || FD(f.id).bg; }).map(function (f) { return f.id; });
+            item = {
+              id: "custom-design-" + Date.now() + "-" + uid("c"), name: "تصميم مخصص — " + p.name, emoji: "🎨", price: pr.total, qty: 1,
+              imgUrl: thumb, isCustom: true, prodType: D.productId, garmentColor: D.color, designId: D.designId,
+              designName: D.name, faces: usedFaces, designedAt: new Date().toISOString()
+            };
+            var pack = packDesign(); pack.name = D.name; pack.thumb = thumb;
+
+            // لا نضع المنتج في السلة حتى تصبح كل ملفات الطباعة ومشروع المصدر محفوظة فعلياً.
+            await Promise.all([
+              kvSet("design:" + D.designId, pack),
+              storeOrderFiles(item.id, pack)
+            ]);
+
+            var KEY = "a3m_cart";
+            var cart = JSON.parse(localStorage.getItem(KEY) || "[]");
+            cart.push(item);
+            localStorage.setItem(KEY, JSON.stringify(cart));
+            if (Array.isArray(window.cart)) window.cart.push(item);
+            if (typeof window.updateCart === "function") { try { window.updateCart(); } catch (e) {} }
+            toast("🛒 تمت الإضافة للسلة — " + fmtDzd(pr.total), "ok");
+            resolve(true);
+          } catch (e) {
+            console.warn("design file preparation failed:", e);
+            if (item) {
+              var cleanup = [];
+              (item.faces || []).forEach(function (face) { cleanup.push(kvDel("print:" + item.id + ":" + face).catch(function () {})); });
+              cleanup.push(kvDel("src:" + item.id).catch(function () {}));
+              await Promise.all(cleanup);
+            }
+            toast("⚠️ تعذّر تجهيز ملفات الطباعة. لم تتم إضافة التصميم للسلة. أعد المحاولة.", "error");
+            resolve(false);
+          }
+        })();
       };
       if (q.level === "bad") confirmDlg("في مشاكل بالطباعة", q.issues.filter(function (i) { return i.level === "bad"; }).map(function (i) { return "• " + esc(i.msg); }).slice(0, 4).join("<br/>") + "<br/><br/>تقدر تكمل، بس النتيجة ممكن ما تكون مثل المتوقع.", "أكمل على أي حال", go, function () { resolve(false); });
       else go();
@@ -2795,6 +2826,14 @@
           out.done.push("طبّقت قالب «" + t.name + "»"); out.changed = true; break;
         }
         case "clear": {
+          if (!a.confirmed) {
+            out.ask = {
+              action: { op: "clear", confirmed: true },
+              msg: "هذا الأمر سيمسح كل العناصر وخلفية الوجه الحالي. هل تريد المتابعة؟",
+              options: [{ label: "نعم، امسح التصميم", id: "confirm-clear" }]
+            };
+            break;
+          }
           if (!els().length && !FD().bg) { out.errors.push("التصميم فاضي أصلاً"); break; }
           FD().els = []; FD().bg = null; UI.sel = [];
           out.done.push("مسحت كل العناصر"); out.changed = true; break;

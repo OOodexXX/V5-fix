@@ -30,6 +30,7 @@ export const can = {
   view: (v) => (VIEWS[v] || []).includes(r()),
   seeContact: () => !["production", "designer"].includes(r()),   // الهاتف والعنوان والإيميل
   seeMoney:   () => !["production", "designer"].includes(r()),   // الأسعار والمجاميع
+  reviewPrice: () => ["owner", "manager"].includes(r()),
   seeRevenue: () => r() === "owner",        // المبيعات الشهرية
   chat:       () => !["production", "designer"].includes(r()),
   note:       () => !["production", "designer"].includes(r()),

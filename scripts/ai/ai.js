@@ -264,12 +264,20 @@
     id = String(id).toUpperCase();
     let status = null;
     try {
-      const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 8000);
-      const r = await fetch(FUNCTIONS_URL + "/getOrderStatus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: { orderId: id } }), signal: ctrl.signal }).finally(() => clearTimeout(t));
-      const d = await r.json().catch(() => null);
-      if (r.ok && d && d.result) status = d.result.status;
-      else if (d && d.error && /not.?found|NOT_FOUND/i.test(d.error.status || d.error.message || "")) return { text: `ما لقيت طلب بالرقم **${id}** 🤔\nتأكد من الرقم (تلقاه في رسالة التأكيد أو في حسابك).` };
-    } catch { /* السيرفر مو متاح: نستعمل النسخة المحفوظة في الجهاز */ }
+      // Callable SDK sends the current Firebase Auth token (including guest sessions).
+      const [fb, fn] = await Promise.all([
+        import("../services/firebase.js"),
+        import("https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js")
+      ]);
+      const call = fn.httpsCallable(fn.getFunctions(fb.app, "europe-west1"), "getOrderStatus");
+      const result = await call({ orderId: id });
+      status = result.data && result.data.status;
+    } catch (e) {
+      if (e && (e.code === "functions/not-found" || e.code === "functions/permission-denied")) {
+        return { text: "ما لقيت طلباً تملك صلاحية تتبعه بهذا الرقم. تأكد من الرقم ومن المتصفح الذي أرسلت منه الطلب." };
+      }
+      // Offline fallback only checks this browser's own saved order history.
+    }
     const local = localOrders().find(o => String(o.id).toUpperCase() === id);
     if (!status && local) status = local.status || "pending";
     if (!status) return { text: `ما قدرت أجيب حالة الطلب **${id}** الحين 🙏\nتقدر تسأل الفريق مباشرة من صفحة المحادثة.`, buttons: [{ label: "💬 كلّم الفريق", run: () => { location.href = chatHref(id); } }] };
@@ -304,7 +312,7 @@
     { re: /(خامه|خامة|نوع القماش|القماش|قطن|جوده|جودة|كواليتي|qualit|tissu|coton|material|fabric|يتغسل|الغسيل|لافاج|يروح اللون|يبهت)/, run: () => ({ text: "🧵 عن الجودة:\n\n• **التيشرت والهودي**: قطن، طباعة DTF أمام وخلف\n• **الكوب**: سيراميك 11 أونصة، طباعة حرارية\n• **الكاب**: طباعة أمامية\n\n🧼 للغسيل: اقلب القطعة على الوجه الداخلي واغسلها بماء بارد، وكوي على الوجه الداخلي فقط." }) },
     { re: /(صيغه|صيغة|فورما|format|png|jpg|jpeg|svg|pdf|دقه|دقة|resolution|dpi|جوده الصوره|صورتي|ارفع صوره|رفع صوره|upload)/, run: () => ({ text: "🖼️ رفع الصور في المصمم:\n\n• الصيغ: **PNG، JPG، WEBP، SVG**\n• الأفضل PNG بخلفية شفافة\n• المصمم يفحص الدقة تلقائياً ويقولك لو الصورة ضعيفة للطباعة\n• الحجم: كل ما كانت الصورة أكبر، الطباعة أوضح", buttons: [{ label: "🎨 افتح المصمم", run: () => openStudio() }] }) },
     { re: /(وقتاش|قداش من يوم|كم يوم|كم ياخذ|مده|مدة|متي يجهز|متى يجهز|délai|delai|combien de jours|how long|يستغرق)/, run: () => ({ text: "⏱️ المدة:\n\n• نأكد طلبك خلال **24 ساعة**\n• التوصيل **3 إلى 7 أيام** حسب الولاية\n• لو مستعجل، كلّمنا على واتساب ونشوف إذا نقدر نسرّعه 🙏" }) },
-    { re: /(الدفع|نخلص|كيفاش نخلص|كيف ادفع|طرق الدفع|paiement|payer|payment|cash|كاش|عند الاستلام|بريدي موب|ccp|cib|الذهبيه|edahabia)/, run: () => ({ text: "💳 الدفع:\n\n• **الدفع عند الاستلام** لكل الولايات ✅\n• أو **بطاقة CIB / الذهبية**\n\nتختار الطريقة في صفحة إتمام الطلب." }) },
+    { re: /(الدفع|نخلص|كيفاش نخلص|كيف ادفع|طرق الدفع|paiement|payer|payment|cash|كاش|عند الاستلام|بريدي موب|ccp|cib|الذهبيه|edahabia)/, run: () => ({ text: "💳 طرق الدفع المتاحة حالياً:\n\n• **الدفع عند الاستلام (COD)** ✅\n• **بريد موب / CCP**\n\nتختار الطريقة في صفحة إتمام الطلب. البطاقات البنكية ليست مفعّلة حالياً." }) },
     { re: /(ارجاع|إرجاع|استرجاع|ترجيع|تبديل|retour|rembours|refund|return|exchange|عيب|فيها مشكل|غلط في الطلب)/, run: () => ({ text: "🔄 لو وصلك الطلب فيه عيب أو غلط في الطباعة، صوّره وكلّم الفريق بأسرع وقت ونشوف الحل معك.", buttons: [{ label: "💬 كلّم الفريق", run: () => { location.href = chatHref(""); } }] }) },
     { re: /(كميه|كمية|بالجمله|بالجملة|جمله|جملة|قطع كثير|50 قطعه|100 قطعه|شركه|شركة|مؤسسه|مؤسسة|gros|quantit|bulk|wholesale|événement|evenement|زفاف|عرس)/, run: () => ({ text: "📦 الطلبات الكبيرة:\n\n• خصم **20%** تلقائي لما الطلب يفوق 5000 دج\n• للكميات الكبيرة (شركات، فرق، أعراس) كلّمنا على واتساب نعطيك عرض خاص 🤝" }) },
   ];
@@ -1534,7 +1542,7 @@ body.designer-open #a3m-bot-chat{height:min(560px,calc(100vh - 250px))}body.desi
 
     // Order process
     if (intent === "order" || /(طلب|اطلب|اشتري|buy|commander)/i.test(n)) {
-      return { text: "✅ لإتمام طلبك:\n\n1. أضف المنتجات للسلة 🛒\n2. اضغط **إتمام الطلب**\n3. أدخل اسمك، هاتفك، عنوانك\n4. اختر الدفع عند الاستلام أو إلكتروني\n5. سنتواصل معك خلال **24 ساعة** ✓\n\nهل تحتاج مساعدة في خطوة معينة؟" };
+      return { text: "✅ لإتمام طلبك:\n\n1. أضف المنتجات للسلة 🛒\n2. اضغط **إتمام الطلب**\n3. أدخل اسمك، هاتفك، عنوانك\n4. اختر الدفع عند الاستلام أو بريد موب / CCP\n5. سنتواصل معك خلال **24 ساعة** ✓\n\nهل تحتاج مساعدة في خطوة معينة؟" };
     }
 
     // Studio

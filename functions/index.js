@@ -68,8 +68,16 @@ async function rateLimit(key, max, windowMs) {
 }
 
 function clientIp(req) {
+  // Prefer the platform-derived peer address. Do not trust a client-supplied
+  // first X-Forwarded-For entry as the primary rate-limit identity.
+  const trusted = req.rawRequest?.ip || req.ip;
+  if (typeof trusted === "string" && trusted.trim()) return trusted.trim();
   const xf = req.rawRequest?.headers?.["x-forwarded-for"];
-  return (typeof xf === "string" ? xf.split(",")[0] : req.rawRequest?.ip || "unknown").trim();
+  if (typeof xf === "string" && xf.trim()) {
+    const chain = xf.split(",").map((part) => part.trim()).filter(Boolean);
+    return chain.length ? chain[chain.length - 1] : "unknown";
+  }
+  return "unknown";
 }
 
 /** السعر الحقيقي لسطر في السلة — الاسم والصورة من العميل للعرض فقط */
@@ -80,14 +88,13 @@ function priceLine(it) {
   const id = String(it.id || "");
   const name = str(String(it.name || ""), 1, 120, "اسم المنتج");
 
-  // تصميم مخصص: السعر = أساسي حسب النوع + تعقيد محدود بالسقف (يُراجع يدوياً قبل الطباعة)
+  // Custom-design complexity is not trusted from the browser.
+  // Charge the server-defined base here; the owner/manager reviews the uploaded design
+  // and approves any complexity surcharge before the order can enter production.
   if (it.isCustom || id.startsWith("custom-design-")) {
     const prodType = String(it.prodType || "default");
     const base = C.BASE_PRICES[prodType] ?? C.BASE_PRICES.default;
-    const claimed = Math.round(Number(it.price));
-    if (!Number.isFinite(claimed)) bad("سعر التصميم غير صالح");
-    const unit = Math.min(Math.max(claimed, base), base + C.MAX_COMPLEXITY);
-    return { id, name, qty, unit, isCustom: true, prodType };
+    return { id, name, qty, unit: base, isCustom: true, prodType };
   }
 
   // ورق: paper-A4 ...
@@ -139,6 +146,7 @@ function discountUsable(d) {
 // 2. placeOrder
 // ─────────────────────────────────────────────────────────────
 exports.placeOrder = onCall(CALL_OPTS, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "يلزم تسجيل جلسة آمنة لإرسال الطلب");
   const data = req.data || {};
   const c = data.customer || {};
 
@@ -174,6 +182,7 @@ exports.placeOrder = onCall(CALL_OPTS, async (req) => {
   const code = String(data.discountCode || "").trim().toUpperCase();
   const orderId = "A3M-" + crypto.randomBytes(9).toString("hex").toUpperCase(); // 72 بت عشوائية
   const orderRef = db.collection("orders").doc(orderId);
+  const privateRef = db.collection("orderPrivate").doc(orderId);
 
   const result = await db.runTransaction(async (tx) => {
     let pct = 0, codeUsed = "";
@@ -196,18 +205,25 @@ exports.placeOrder = onCall(CALL_OPTS, async (req) => {
       id: orderId,
       status: method === "chargily" ? "pending_payment" : "pending",
       createdAt: FieldValue.serverTimestamp(),
-      customer,
       payment: { method, status: "pending" },
       cart: lines.map((l) => ({
-        id: l.id, name: l.name, qty: l.qty, price: l.unit,
+        id: l.id, name: l.name, qty: l.qty,
         ...(l.isCustom ? { isCustom: true, prodType: l.prodType } : {}),
         ...(l.imgUrl ? { imgUrl: l.imgUrl } : {}),
       })),
-      pricing,
       statusHistory: [{ status: "pending", at: new Date().toISOString() }],
-      userId: req.auth?.uid || null,
+      userId: req.auth.uid,
+      priceReviewed: false,
       designFileUrl: "",
       source: "server",
+    });
+    tx.set(privateRef, {
+      uid: req.auth.uid,
+      customer,
+      pricing,
+      linePrices: lines.map((l) => ({ id: l.id, price: l.unit, qty: l.qty })),
+      payments: [],
+      createdAt: FieldValue.serverTimestamp(),
     });
     return pricing;
   });
@@ -219,6 +235,7 @@ exports.placeOrder = onCall(CALL_OPTS, async (req) => {
 // 3. attachDesignFile
 // ─────────────────────────────────────────────────────────────
 exports.attachDesignFile = onCall(CALL_OPTS, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "يلزم تسجيل الدخول");
   const orderId = String(req.data?.orderId || "");
   const url = String(req.data?.url || "");
   const name = String(req.data?.name || "").slice(0, 120);
@@ -231,6 +248,7 @@ exports.attachDesignFile = onCall(CALL_OPTS, async (req) => {
     const s = await tx.get(ref);
     if (!s.exists) throw new HttpsError("not-found", "الطلب غير موجود");
     const o = s.data();
+    if (o.userId !== req.auth.uid) throw new HttpsError("permission-denied", "لا تملك هذا الطلب");
     const age = Date.now() - (o.createdAt?.toMillis?.() || 0);
     if (age > 2 * 60 * 60 * 1000) throw new HttpsError("failed-precondition", "انتهت مهلة إرفاق الملف");
     if (o.designFileUrl) throw new HttpsError("already-exists", "يوجد ملف مرفق مسبقاً");
@@ -243,13 +261,15 @@ exports.attachDesignFile = onCall(CALL_OPTS, async (req) => {
 // 4. getOrderStatus
 // ─────────────────────────────────────────────────────────────
 exports.getOrderStatus = onCall(CALL_OPTS, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "يلزم تسجيل الدخول لتتبع الطلب");
   const orderId = String(req.data?.orderId || "");
   if (!/^A3M-[A-Z0-9-]{6,40}$/.test(orderId)) bad("رقم طلب غير صالح");
   await rateLimit("status:" + clientIp(req), 60, 10 * 60 * 1000);
   const s = await db.collection("orders").doc(orderId).get();
   if (!s.exists) throw new HttpsError("not-found", "الطلب غير موجود");
-  const { status, paidAt } = s.data();
-  return { orderId, status, paidAt: paidAt?.toMillis?.() || null };
+  const order = s.data();
+  if (order.userId !== req.auth.uid) throw new HttpsError("permission-denied", "لا تملك صلاحية تتبع هذا الطلب");
+  return { orderId, status: order.status, paidAt: order.paidAt?.toMillis?.() || null };
 });
 
 // ─────────────────────────────────────────────────────────────
@@ -290,7 +310,7 @@ function aiSystemPrompt(prices, ctx) {
 ${prices || "- شوف صفحة المنتجات"}
 - خصم 20% تلقائي لما الطلب يفوق 5000 دج.
 - أكواد الخصم تنكتب في صفحة الدفع. لا تذكر ولا تخترع أي كود خصم.
-- التوصيل لكل الولايات (3 إلى 7 أيام)، والدفع عند الاستلام أو ببطاقة CIB / الذهبية.
+- التوصيل لكل الولايات (3 إلى 7 أيام)، والدفع عند الاستلام أو CCP / بريدي موب.
 - للتواصل: واتساب 0550901872.
 لا تخترع معلومات أو أسعار أو مواعيد غير المكتوبة هنا. لو ما تعرف، قل للزبون يتواصل عبر واتساب.
 
@@ -401,6 +421,7 @@ exports.aiChat = onRequest(
 exports.createChargilyPayment = onCall(
   { ...CALL_OPTS, secrets: ["CHARGILY_API_KEY"] },
   async (req) => {
+    if (!req.auth) throw new HttpsError("unauthenticated", "يلزم تسجيل الدخول");
     const orderId = String(req.data?.orderId || "");
     if (!/^A3M-[A-Z0-9-]{6,40}$/.test(orderId)) bad("رقم طلب غير صالح");
     await rateLimit("pay:" + clientIp(req), 10, 60 * 60 * 1000);
@@ -409,6 +430,12 @@ exports.createChargilyPayment = onCall(
     const s = await ref.get();
     if (!s.exists) throw new HttpsError("not-found", "الطلب غير موجود");
     const o = s.data();
+    const privateSnap = await db.collection("orderPrivate").doc(orderId).get();
+    if (!privateSnap.exists || privateSnap.get("uid") !== req.auth.uid)
+      throw new HttpsError("permission-denied", "لا تملك هذا الطلب");
+    const amount = Number(privateSnap.get("pricing")?.total);
+    if (!Number.isFinite(amount) || amount <= 0)
+      throw new HttpsError("failed-precondition", "سعر الطلب غير متاح");
     if (o.status !== "pending_payment" || o.payment?.method !== "chargily")
       throw new HttpsError("failed-precondition", "الطلب غير قابل للدفع");
 
@@ -417,7 +444,7 @@ exports.createChargilyPayment = onCall(
     let res;
     try {
       res = await axios.post(`${CHARGILY_API}/checkouts`, {
-        amount: o.pricing.total,                 // من قاعدة البيانات
+        amount,                                  // من مستند التسعير الخاص المحمي
         currency: "dzd",
         success_url: `${SITE_URL}/pages/success.html?ref=${orderId}&paid=1`,
         failure_url: `${SITE_URL}/pages/checkout.html?ref=${orderId}&failed=1`,
@@ -454,15 +481,20 @@ exports.chargilyWebhook = onRequest({ secrets: ["CHARGILY_WEBHOOK_SECRET"] }, as
     if (!orderId) return res.status(200).send("OK");
 
     const ref = db.collection("orders").doc(orderId);
+    const privateRef = db.collection("orderPrivate").doc(orderId);
     await db.runTransaction(async (tx) => {
       const s = await tx.get(ref);
-      if (!s.exists) return;
+      const privateSnap = await tx.get(privateRef);
+      if (!s.exists || !privateSnap.exists) return;
       const o = s.data();
+      const expectedAmount = Number(privateSnap.data().pricing?.total);
       if (o.status !== "pending_payment") return; // يمنع إعادة التنفيذ وتغيير حالة طلب مدفوع
+      if (!o.chargilyCheckoutId || String(event.data?.id || "") !== String(o.chargilyCheckoutId))
+        return; // event ID must match the checkout created for this exact order
 
       if (event.type === "checkout.paid") {
-        if (Number(event.data.amount) !== Number(o.pricing.total)) {
-          console.error(`Amount mismatch for ${orderId}: ${event.data.amount} vs ${o.pricing.total}`);
+        if (!Number.isFinite(expectedAmount) || Number(event.data.amount) !== expectedAmount) {
+          console.error(`Amount mismatch for ${orderId}: ${event.data.amount} vs ${expectedAmount}`);
           tx.update(ref, { status: "payment_review", reviewNote: "amount mismatch" });
           return;
         }
