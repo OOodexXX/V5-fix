@@ -2,19 +2,10 @@
 // pricing/calculator.js  –  A3M Print  –  حسابات السلة والعملة
 // ============================================================
 
-import { DZD_PER_USD } from "../utils/constants.js";
 import { calcBulkDiscount } from "./rules.js";
-
-/**
- * تنسيق سعر حسب العملة المختارة
- * @param {number} dzd
- * @returns {string}
- */
-export function fmtPrice(dzd) {
-  return window.currency === 'USD'
-    ? '$' + (dzd / DZD_PER_USD).toFixed(2)
-    : dzd.toLocaleString() + ' دج';
-}
+// تنسيق السعر له مصدر واحد فقط (utils/formatters.js) عشان كل الصفحة تعرض نفس العملة واللغة
+import { fmtPrice } from "../utils/formatters.js";
+export { fmtPrice };
 
 /**
  * نسبة الخصم كـ string

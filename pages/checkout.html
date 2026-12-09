@@ -4,11 +4,13 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>إتمام الطلب — A3M Print</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="../assets/home/favicon-64.png"/>
+  <meta name="robots" content="noindex, nofollow"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="../styles/index.css"/>
   <!-- EmailJS -->
-  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js" integrity="sha384-SALc35EccAf6RzGw4iNsyj7kTPr33K7RoGzYu+7heZhT8s0GZouafRiCg1qy44AS" crossorigin="anonymous"></script>
   <style>
 /* ═══════════════════════════════════════════════════════════
    CHECKOUT — A3M Print — Premium Redesign
@@ -509,12 +511,65 @@ textarea.ck-input { resize: vertical; min-height: 82px; }
           <label class="ck-label" id="lbl_wilaya">الولاية *</label>
           <select class="ck-input" id="c_wilaya">
             <option value="" id="wilayaDefault">اختر الولاية...</option>
-            <option>الجزائر العاصمة</option><option>وهران</option><option>قسنطينة</option>
-            <option>عنابة</option><option>بجاية</option><option>تيزي وزو</option>
-            <option>بومرداس</option><option>تيبازة</option><option>البليدة</option>
-            <option>المدية</option><option>سطيف</option><option>باتنة</option>
-            <option>مستغانم</option><option>سيدي بلعباس</option><option>تلمسان</option>
-            <option>بسكرة</option><option>ورقلة</option><option>غرداية</option>
+            <!-- الولايات الـ 58 كاملة (قبل كانت 18 فقط مع أن الموقع يقول: توصيل لكل الولايات) -->
+            <option value="01 - أدرار">01 - أدرار</option>
+            <option value="02 - الشلف">02 - الشلف</option>
+            <option value="03 - الأغواط">03 - الأغواط</option>
+            <option value="04 - أم البواقي">04 - أم البواقي</option>
+            <option value="05 - باتنة">05 - باتنة</option>
+            <option value="06 - بجاية">06 - بجاية</option>
+            <option value="07 - بسكرة">07 - بسكرة</option>
+            <option value="08 - بشار">08 - بشار</option>
+            <option value="09 - البليدة">09 - البليدة</option>
+            <option value="10 - البويرة">10 - البويرة</option>
+            <option value="11 - تمنراست">11 - تمنراست</option>
+            <option value="12 - تبسة">12 - تبسة</option>
+            <option value="13 - تلمسان">13 - تلمسان</option>
+            <option value="14 - تيارت">14 - تيارت</option>
+            <option value="15 - تيزي وزو">15 - تيزي وزو</option>
+            <option value="16 - الجزائر العاصمة">16 - الجزائر العاصمة</option>
+            <option value="17 - الجلفة">17 - الجلفة</option>
+            <option value="18 - جيجل">18 - جيجل</option>
+            <option value="19 - سطيف">19 - سطيف</option>
+            <option value="20 - سعيدة">20 - سعيدة</option>
+            <option value="21 - سكيكدة">21 - سكيكدة</option>
+            <option value="22 - سيدي بلعباس">22 - سيدي بلعباس</option>
+            <option value="23 - عنابة">23 - عنابة</option>
+            <option value="24 - قالمة">24 - قالمة</option>
+            <option value="25 - قسنطينة">25 - قسنطينة</option>
+            <option value="26 - المدية">26 - المدية</option>
+            <option value="27 - مستغانم">27 - مستغانم</option>
+            <option value="28 - المسيلة">28 - المسيلة</option>
+            <option value="29 - معسكر">29 - معسكر</option>
+            <option value="30 - ورقلة">30 - ورقلة</option>
+            <option value="31 - وهران">31 - وهران</option>
+            <option value="32 - البيض">32 - البيض</option>
+            <option value="33 - إليزي">33 - إليزي</option>
+            <option value="34 - برج بوعريريج">34 - برج بوعريريج</option>
+            <option value="35 - بومرداس">35 - بومرداس</option>
+            <option value="36 - الطارف">36 - الطارف</option>
+            <option value="37 - تندوف">37 - تندوف</option>
+            <option value="38 - تيسمسيلت">38 - تيسمسيلت</option>
+            <option value="39 - الوادي">39 - الوادي</option>
+            <option value="40 - خنشلة">40 - خنشلة</option>
+            <option value="41 - سوق أهراس">41 - سوق أهراس</option>
+            <option value="42 - تيبازة">42 - تيبازة</option>
+            <option value="43 - ميلة">43 - ميلة</option>
+            <option value="44 - عين الدفلى">44 - عين الدفلى</option>
+            <option value="45 - النعامة">45 - النعامة</option>
+            <option value="46 - عين تموشنت">46 - عين تموشنت</option>
+            <option value="47 - غرداية">47 - غرداية</option>
+            <option value="48 - غليزان">48 - غليزان</option>
+            <option value="49 - تيميمون">49 - تيميمون</option>
+            <option value="50 - برج باجي مختار">50 - برج باجي مختار</option>
+            <option value="51 - أولاد جلال">51 - أولاد جلال</option>
+            <option value="52 - بني عباس">52 - بني عباس</option>
+            <option value="53 - عين صالح">53 - عين صالح</option>
+            <option value="54 - عين قزام">54 - عين قزام</option>
+            <option value="55 - تقرت">55 - تقرت</option>
+            <option value="56 - جانت">56 - جانت</option>
+            <option value="57 - المغير">57 - المغير</option>
+            <option value="58 - المنيعة">58 - المنيعة</option>
             <option>أخرى</option>
           </select>
         </div>
@@ -1038,8 +1093,13 @@ function handlePlaceOrder() {
   var disc = checkoutDiscount>0 ? Math.round(aft*(checkoutDiscount/100)):0;
   var tot  = aft-disc;
 
-  var orderId = 'A3M-' + Date.now().toString(36).toUpperCase().slice(-4)
-              + '-' + Math.random().toString(36).substr(2,4).toUpperCase();
+  // رقم الطلب هو "مفتاح" متابعة الطلب في chat.html، فلازم يكون عشوائياً وما ينخمّن:
+  // 12 حرف من crypto (حوالي 60 بت) بدل الوقت + Math.random
+  var orderId = (function () {
+    var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = crypto.getRandomValues(new Uint8Array(12)), s = '';
+    for (var i = 0; i < b.length; i++) { s += A[b[i] % A.length]; if (i === 3 || i === 7) s += '-'; }
+    return 'A3M-' + s;
+  })();
 
   var order = {
     id:        orderId,
@@ -1236,6 +1296,12 @@ document.addEventListener('click', function(e){
 document.addEventListener('DOMContentLoaded', function(){
   var di = document.getElementById('discountInput');
   if (di) di.addEventListener('keydown', function(e){ if(e.key==='Enter') applyCheckoutDiscount(); });
+  // كود الخصم اللي طبّقه الزبون في سلة الصفحة الرئيسية ينتقل هنا تلقائياً
+  // (قبل كان يشوف الخصم في السلة ثم يختفي في صفحة الدفع)
+  try {
+    var carried = sessionStorage.getItem('a3m_disc_code');
+    if (di && carried && !di.value) { di.value = carried; setTimeout(applyCheckoutDiscount, 300); }
+  } catch(e) {}
   document.querySelectorAll('.ck-input').forEach(function(inp){
     inp.addEventListener('input', function(){ inp.classList.remove('error'); });
   });

@@ -24,13 +24,30 @@ function updateNavAccount() {
   const btn = document.getElementById('accountNavBtn');
   if (!btn) return;
   const u = window.currentUser;
+  const lang = window.currentLang || 'ar';
+  const guest = lang === 'ar' ? 'حسابي' : lang === 'fr' ? 'Compte' : 'Account';
+
+  // الهيدر الجديد (data-acc-label): نبدّل الاسم والصورة فقط ونخلّي الزر كما هو
+  if (btn.hasAttribute('data-acc-label')) {
+    const avatar = btn.querySelector('.acc-avatar');
+    const label  = btn.querySelector('.acc-label');
+    btn.classList.toggle('is-in', !!u);
+    if (label) label.textContent = u ? ((u.name || '').split(' ')[0] || guest) : guest;
+    if (avatar) {
+      if (u && u.photoURL) avatar.innerHTML = `<img src="${esc(safeUrl(u.photoURL))}" alt="">`;
+      else if (u) avatar.textContent = (u.name || '?')[0].toUpperCase();
+      else avatar.innerHTML = '<svg class="ic ic-sm"><use href="#i-user"/></svg>';
+    }
+    return;
+  }
+
+  // الصفحات القديمة
   if (u) {
     btn.innerHTML      = `<div class="acc-btn-avatar">${esc((u.name || '?')[0].toUpperCase())}</div> ${esc((u.name || '').split(' ')[0])}`;
     btn.style.color       = 'var(--gold)';
     btn.style.borderColor = 'var(--gold)';
   } else {
-    const lang = window.currentLang || 'en';
-    btn.innerHTML      = lang === 'ar' ? '👤 حساب' : lang === 'fr' ? '👤 Compte' : '👤 Account';
+    btn.innerHTML      = '👤 ' + guest;
     btn.style.color       = '';
     btn.style.borderColor = '';
   }
@@ -84,7 +101,7 @@ function renderUserDesigns() {
 
   const saved = JSON.parse(localStorage.getItem('a3m_designs') || '[]');
   // زر "New Design" دائماً أول شيء
-  grid.innerHTML = '<div class="design-thumb" onclick="closeAccount();openModePicker()" title="New">+</div>';
+  grid.innerHTML = '<button type="button" class="design-thumb" onclick="closeAccount();openModePicker()" title="+">+</button>';
 
   saved.slice(-8).reverse().forEach(d => {
     const div = document.createElement('div');
@@ -100,24 +117,47 @@ function renderUserDesigns() {
 // ════════════════════════════════════════════════════════════
 
 function renderUserOrders() {
-  const el     = document.getElementById('ordersList');
+  const el = document.getElementById('ordersList');
   if (!el) return;
-  const orders = JSON.parse(localStorage.getItem('a3m_orders') || '[]');
+  let orders = [];
+  try { orders = JSON.parse(localStorage.getItem('a3m_orders') || '[]'); } catch (e) {}
+  const lang = window.currentLang || 'ar';
+  const L = {
+    ar: { empty: 'ما عندك طلبات بعد', track: 'تتبع الطلب', order: 'طلب', st: { pending: 'جديد', confirmed: 'مؤكد', printing: 'في الطباعة', shipped: 'تم الشحن', delivered: 'تم التسليم', cancelled: 'ملغي' } },
+    en: { empty: 'No orders yet', track: 'Track order', order: 'Order', st: { pending: 'New', confirmed: 'Confirmed', printing: 'Printing', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' } },
+    fr: { empty: 'Aucune commande', track: 'Suivre', order: 'Commande', st: { pending: 'Nouvelle', confirmed: 'Confirmée', printing: 'Impression', shipped: 'Expédiée', delivered: 'Livrée', cancelled: 'Annulée' } },
+  }[lang] || null;
+  const tx = L || { empty: 'No orders yet', track: 'Track', order: 'Order', st: {} };
 
   if (!orders.length) {
-    el.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--txt3)">No orders yet</div>';
+    el.innerHTML = `<div class="orders-empty">${esc(tx.empty)}</div>`;
     return;
   }
 
-  el.innerHTML = orders.slice(-10).reverse().map(o => `
-    <div style="display:flex;align-items:center;gap:.8rem;padding:.7rem 0;border-bottom:1px solid var(--border)">
-      <span style="font-size:1.5rem">${esc(o.emoji || '📦')}</span>
-      <div style="flex:1">
-        <div style="font-weight:700;font-size:13px;color:var(--txt)">${esc(o.name)}</div>
-        <div style="font-size:11px;color:var(--txt3)">${esc(o.date)}</div>
+  // أحدث الطلبات أولاً (checkout يضيف الطلب الجديد في آخر القائمة)
+  const loc = lang === 'ar' ? 'ar-DZ' : lang === 'fr' ? 'fr-FR' : 'en-GB';
+  el.innerHTML = orders.slice(-10).reverse().map(o => {
+    const cart   = Array.isArray(o.cart) ? o.cart : [];
+    const status = tx.st[o.status] ? o.status : 'pending';
+    const date   = o.createdAt ? new Date(o.createdAt).toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' }) : (o.date || '');
+    const total  = o.pricing?.total ?? o.total ?? 0;
+    const thumbs = cart.slice(0, 3).map(item => {
+      const base = String(item.id || '').split('-')[0];
+      const src  = item.imgUrl || window.PROD_IMGS?.[item.id]?.[0] || window.PROD_IMGS?.[base]?.[0];
+      return src ? `<span><img src="${esc(safeUrl(src))}" alt="" loading="lazy"></span>` : `<span>${esc(item.emoji || '•')}</span>`;
+    }).join('') + (cart.length > 3 ? `<span>+${cart.length - 3}</span>` : '');
+    const href = 'pages/chat.html?ref=' + encodeURIComponent(o.id || '');
+    return `<div class="order-card">
+      <div class="order-card-top"><span class="order-card-id">${esc(String(o.id || '').slice(0, 18))}</span><span class="order-card-date">${esc(date)}</span></div>
+      <div class="order-card-name">${esc(o.customer?.name || o.name || tx.order)}</div>
+      ${thumbs ? `<div class="order-card-thumbs">${thumbs}</div>` : ''}
+      <div class="order-card-bottom">
+        <div><span class="order-card-total">${esc(typeof window.fmtPrice === 'function' ? window.fmtPrice(Number(total) || 0) : total)}</span>
+        <span class="order-status order-status--${status}">${esc(tx.st[status] || status)}</span></div>
+        ${o.id ? `<a class="btn btn-outline btn-sm" href="${href}">${esc(tx.track)}</a>` : ''}
       </div>
-      <div style="color:var(--accent);font-weight:700;font-size:13px">${esc(o.price)}</div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 
 // ════════════════════════════════════════════════════════════
@@ -130,6 +170,8 @@ function switchAccTab(tab) {
     t.classList.toggle('active', tabs[i] === tab));
   document.querySelectorAll('.acc-pane').forEach(p => p.classList.remove('active'));
   document.getElementById('tab-' + tab)?.classList.add('active');
+  if (tab === 'orders') renderUserOrders();
+  if (tab === 'designs') renderUserDesigns();
 }
 
 // ════════════════════════════════════════════════════════════

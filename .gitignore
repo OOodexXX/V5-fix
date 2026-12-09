@@ -14,3 +14,15 @@ node_modules/
 service-account*.json
 .firebase/
 firebase-debug.log
+
+# Claude Code (local only)
+.claude/worktrees/
+.claude/settings.local.json
+
+# Local leftovers: never commit
+backup-*/
+_unused-*/
+*.zip
+
+# Unused 3D models: too big for git (one is 151 MB) and not deployed (see firebase.json)
+assets/3d/**/*.glb

@@ -256,26 +256,47 @@ function openOrderForm() {
 function closeOrderForm() {
   document.getElementById('orderModal')?.classList.remove('open');
 }
+// زر "اطلب" في المصمم: يضيف التصميم للسلة ويفتح صفحة إتمام الطلب الحقيقية
 function openOrderFromDesign() {
-  if (typeof closeDesigner === 'function') closeDesigner();
-  openOrderForm();
+  if (typeof window.saveToCart !== "function") return;
+  if (window.saveToCart() === false) return;
+  setTimeout(() => { window.location.href = "pages/checkout.html"; }, 350);
 }
 
+// رقم واتساب المتجر (نفسه في الفوتر وصفحة الدفع)
+const SHOP_WHATSAPP = "213550901872";
+
+// نموذج "اطلب / تواصل": قبل كان يعرض "تم الإرسال" بدون ما يرسل شي لأي مكان.
+// الآن يفتح واتساب المتجر برسالة جاهزة فيها بيانات الزبون، فالطلب يوصل فعلاً.
 function submitOrder() {
-  const v  = id => document.getElementById(id)?.value?.trim() || '';
-  const name = v('inp-name'), phone = v('inp-phone'),
-        product = v('inp-product'), qty = v('inp-qty');
+  const v  = id => document.getElementById(id)?.value?.trim() || "";
+  const name = v("inp-name"), phone = v("inp-phone"),
+        product = v("inp-product"), qty = v("inp-qty");
   if (!name || !phone || !product || !qty) {
-    showToast('⚠️ Please fill required fields'); return;
+    showToast("⚠️ يرجى ملء الحقول المطلوبة"); return;
   }
-  const fc = document.getElementById('formContent');
-  const fs = document.getElementById('formSuccess');
-  if (fc) fc.style.display = 'none';
-  if (fs) fs.style.display = 'block';
+  const prodSel = document.getElementById("inp-product");
+  const prodLabel = prodSel?.options?.[prodSel.selectedIndex]?.text || product;
+  const lines = [
+    "مرحباً A3M Print، أريد طلب:",
+    "• المنتج: " + prodLabel,
+    "• الكمية: " + qty,
+    "• الاسم: " + name,
+    "• الهاتف: " + phone,
+  ];
+  if (v("inp-city"))  lines.push("• المدينة: " + v("inp-city"));
+  if (v("inp-email")) lines.push("• البريد: " + v("inp-email"));
+  if (v("inp-notes")) lines.push("• ملاحظات: " + v("inp-notes"));
+  window.open("https://wa.me/" + SHOP_WHATSAPP + "?text=" + encodeURIComponent(lines.join("\n")), "_blank", "noopener");
+
+  const fc = document.getElementById("formContent");
+  const fs = document.getElementById("formSuccess");
+  if (fc) fc.style.display = "none";
+  if (fs) fs.style.display = "block";
   const t = window.T?.[currentLang];
   if (t) {
-    safe('successTitle', t.successTitle);
-    safe('successMsg',   t.successMsg);
+    safe("successTitle", t.successTitle);
+    safe("successMsg",   t.successMsg);
   }
 }
 

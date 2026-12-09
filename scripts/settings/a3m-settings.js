@@ -15,11 +15,14 @@
   };
 
   // ── Currency rates (DZD base) ──
+  // ⭐ المصدر الوحيد لأسعار الصرف في الموقع كله: utils/constants.js يقراها من هنا.
+  // اكتب كم دينار تساوي كل عملة، والتحويل يتحسب لحاله.
+  const DZD_PER = { USD: 135, EUR: 145, GBP: 170 };
   const CURRENCY_RATES = {
     DZD: 1,
-    USD: 0.0074,
-    EUR: 0.0068,
-    GBP: 0.0058,
+    USD: 1 / DZD_PER.USD,
+    EUR: 1 / DZD_PER.EUR,
+    GBP: 1 / DZD_PER.GBP,
   };
 
   const CURRENCY_SYMBOLS = {
@@ -233,6 +236,7 @@
       applyLang(s.lang);
     },
 
+    DZD_PER: DZD_PER,
     CURRENCY_RATES: CURRENCY_RATES,
     CURRENCY_SYMBOLS: CURRENCY_SYMBOLS,
   };

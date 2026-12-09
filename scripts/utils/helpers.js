@@ -120,7 +120,8 @@ Object.assign(window, {
   val,
   showToast,
   scrollToTop,
-  scrollTo,
+  // ⚠️ لا نكتب فوق window.scrollTo الأصلية (كانت تنكسر لأي كود يناديها بأرقام)
+  scrollToSection: scrollTo,
   goToCheckout,
   bindBackdropClose,
 });

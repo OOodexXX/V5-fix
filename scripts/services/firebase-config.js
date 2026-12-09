@@ -20,5 +20,5 @@ export const firebaseConfig = {
 export const FUNCTIONS_REGION = "europe-west1";
 
 // false = المسار القديم (حفظ الطلب من المتصفح)  |  true = المسار الآمن (Cloud Function)
-// فعّله فقط بعد نشر functions وتجربتها (انظر CHANGES.md)
+// فعّله فقط بعد نشر functions وتجربتها (انظر docs/DEPLOY.md)
 export const SERVER_ORDERS = false;

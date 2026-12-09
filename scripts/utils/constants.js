@@ -20,7 +20,12 @@ export const LS = {
 export const DEFAULT_LANG = 'ar';
 export const DEFAULT_THEME = 'blue-dark';
 
-export const DZD_PER_USD     = 135;
+// أسعار الصرف مصدرها الوحيد settings/a3m-settings.js (يتحمّل قبل الموديولات في كل صفحة).
+// القيم هنا احتياط بس لو انفتح الموديول بدونه.
+const SETTINGS = (typeof window !== 'undefined' && window.A3MSettings) || null;
+const DZD_PER = (SETTINGS && SETTINGS.DZD_PER) || { USD: 135, EUR: 145, GBP: 170 };
+
+export const DZD_PER_USD     = DZD_PER.USD;
 export const CART_KEY        = 'a3m_cart';
 export const BULK_THRESHOLD  = 5000;   // دج — حد خصم الجملة
 export const BULK_RATE       = 0.20;   // 20%
@@ -58,14 +63,14 @@ export const DESIGN_PRICING = {
 
 
 // ── Currency rates and symbols ──
-export const CURRENCY_RATES = {
+export const CURRENCY_RATES = (SETTINGS && SETTINGS.CURRENCY_RATES) || {
   DZD: 1,
-  USD: 1 / DZD_PER_USD,
-  EUR: 1 / 145, // مثال: 1 EUR = 145 DZD
-  GBP: 1 / 170, // مثال: 1 GBP = 170 DZD
+  USD: 1 / DZD_PER.USD,
+  EUR: 1 / DZD_PER.EUR,
+  GBP: 1 / DZD_PER.GBP,
 };
 
-export const CURRENCY_SYMBOLS = {
+export const CURRENCY_SYMBOLS = (SETTINGS && SETTINGS.CURRENCY_SYMBOLS) || {
   DZD: 'دج',
   USD: '$',
   EUR: '€',

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-   <link rel="icon" type="image/png" href="/assets/A3Mstorelogo3.png"/>
+   <link rel="icon" type="image/png" sizes="64x64" href="../assets/home/favicon-64.png"/>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>أنواع الطباعة — A3M Print</title>
@@ -873,7 +873,7 @@ function goDesigner(idx) {
   const d = card[currentLang] || card.en;
   // Store selected print type and go to designer
   try { localStorage.setItem('a3m_print_type', d.title); } catch(e){}
-  window.location.href='./designer-modal-enhanced.html';
+  window.location.href='../index.html#design';
 
 }
 

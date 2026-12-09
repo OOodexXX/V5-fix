@@ -26,9 +26,8 @@ import "./pricing/rules.js";
 import "./pricing/calculator.js";
 import "./pricing/pricing-engine.js";
 
-// 6. Store — cart + checkout
+// 6. Store — cart (منطق إتمام الطلب نفسه في pages/checkout.html والسيرفر functions/index.js)
 import "./store/cart.js";
-import "./store/checkout.js";
 
 // 7. Data loader — آخر شيء
 import "./data/data-loader.js";

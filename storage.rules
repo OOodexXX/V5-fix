@@ -4,17 +4,34 @@ rules_version = '2';
 // - رفع ملفات الطلب/الشات مسموح للزبون (حجم ونوع محدودان، بدون SVG)
 // - get مسموح (لازم لـ getDownloadURL) لكن list مرفوض: يلزم معرفة المسار كاملاً
 // - الحذف والتعديل للأدمن فقط
+// - team/: ملفات دردشة الفريق، للفريق بس (يقرأ رتبة العامل من Firestore: staff/{الإيميل})
 // ============================================================
 service firebase.storage {
   match /b/{bucket}/o {
 
     function isAdmin() { return request.auth != null && request.auth.token.admin == true; }
+    function staffPath() { return /databases/(default)/documents/staff/$(request.auth.token.email.lower()); }
+    // نفس منطق firestore.rules: المالك (admin) أو عامل إيميله مأكد وحسابه مو موقوف
+    function isStaff() {
+      return request.auth != null && (request.auth.token.get('admin', false) == true
+        || request.auth.token.get('role', '') in ['owner', 'manager', 'support', 'production']
+        || (request.auth.token.get('email', '') != ''
+            && request.auth.token.get('email_verified', false) == true
+            && firestore.exists(staffPath())
+            && firestore.get(staffPath()).data.get('disabled', false) == false));
+    }
     // صور عادية + PDF، أو ملفات التصميم (zip/ai/psd/eps) بشرط الامتداد (المتصفح قد يرسلها octet-stream)
     function okType(file) {
       return request.resource.contentType.matches('image/(png|jpeg|webp|gif)')
           || request.resource.contentType == 'application/pdf'
           || (request.resource.contentType.matches('application/(zip|x-zip-compressed|postscript|illustrator|vnd.adobe.illustrator|octet-stream)|image/vnd.adobe.photoshop')
               && file.matches('.*\\.([zZ][iI][pP]|[aA][iI]|[pP][sS][dD]|[eE][pP][sS])'));
+    }
+
+    // ملفات شغل إضافية للفريق: Word / Excel / PowerPoint / CorelDRAW / نص
+    function officeType(file) {
+      return file.matches('.*\\.([dD][oO][cC][xX]?|[xX][lL][sS][xX]?|[pP][pP][tT][xX]?|[cC][dD][rR]|[tT][xX][tT]|[cC][sS][vV])')
+          && !request.resource.contentType.matches('text/html|image/svg.*|application/(x-)?javascript');
     }
 
     match /order-designs/{orderId}/{file} {
@@ -30,6 +47,14 @@ service firebase.storage {
       allow create: if orderId.matches('^A3M-[A-Z0-9-]{6,40}$')
                     && request.resource.size < 10 * 1024 * 1024
                     && okType(file);
+      allow update, delete: if isAdmin();
+    }
+
+    match /team/{channel}/{file} {
+      allow get:    if isStaff();
+      allow create: if isStaff()
+                    && request.resource.size < 25 * 1024 * 1024
+                    && (okType(file) || officeType(file));
       allow update, delete: if isAdmin();
     }
 

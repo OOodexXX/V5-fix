@@ -292,11 +292,13 @@ function applyDiscount() {
   const dc   = window.DISCOUNT_CODES?.[code] || DISCOUNT_CODES?.[code];
   if (dc) {
     activeDiscount = dc;
+    try { sessionStorage.setItem("a3m_disc_code", code); } catch (e) {}
     msg.innerHTML  = `<span class="discount-badge">✦ ${dc.pct}% off applied!</span>`;
     refreshCartTotal();
     showToast(`Discount ${code}: -${dc.pct}% ✦`);
   } else {
     activeDiscount = null;
+    try { sessionStorage.removeItem("a3m_disc_code"); } catch (e) {}
     msg.innerHTML  = `<span class="discount-badge error">✕ Invalid code</span>`;
     refreshCartTotal();
   }

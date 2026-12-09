@@ -2,7 +2,16 @@ rules_version = '2';
 // ============================================================
 // A3M Print – Firestore Rules
 // المبدأ: كل شيء مرفوض افتراضياً، والمسموح مكتوب صراحة.
-// الأدمن = مستخدم عنده custom claim  admin == true  (tools/set-admin-claim.js)
+// الرتب: المالك الأول = admin == true (من tools/set-admin-claim.js).
+// باقي الفريق في staff/{الإيميل} (يضيفهم المالك من قسم "الفريق" في اللوحة):
+//   owner       = مالك/شريك
+//   manager     = مدير: الطلبات والمحادثات والزبائن، بدون حذف نهائي
+//   support     = خدمة عملاء: الحالة والملاحظة والمحادثة بس
+//   production  = المطبعة: تحويل الطلب: مؤكد ← قيد الطباعة ← جاهز
+//   designer    = مصمم: قسم التصميم بس (حقل design في الطلب + البروفات)
+// العامل لازم يكون مأكد إيميله (email_verified)، عشان ما أحد يسجّل بإيميل غيره.
+// ⚠️ Firestore ما يقدر يخفي حقول معيّنة من نفس المستند، فالمطبعة تقدر تقرأ الطلب كامل
+//    من ناحية تقنية، واللوحة هي اللي تخفي عنها الهاتف والأسعار.
 //
 // المرحلة 1 (الآن): الزبون يقدر ينشئ الطلب من المتصفح بشرط شكل صارم.
 // المرحلة 2 (بعد تفعيل SERVER_ORDERS=true): غيّر في match /orders:
@@ -13,8 +22,44 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn()  { return request.auth != null; }
-    function isAdmin()   { return signedIn() && request.auth.token.admin == true; }
+    function myEmail()   { return signedIn() ? request.auth.token.get('email', '').lower() : ''; }
+    function staffPath() { return /databases/$(database)/documents/staff/$(myEmail()); }
+    // رتبة العامل من staff/{الإيميل}: لازم إيميل مأكد، والحساب مو موقوف
+    function staffRole() {
+      return myEmail() != ''
+          && request.auth.token.get('email_verified', false) == true
+          && exists(staffPath())
+          && get(staffPath()).data.get('disabled', false) == false
+        ? get(staffPath()).data.get('role', '') : '';
+    }
+    function role()      { return !signedIn() ? '' : request.auth.token.get('role', '') != '' ? request.auth.token.role : staffRole(); }
+    function isAdmin()   { return signedIn() && (request.auth.token.get('admin', false) == true || role() == 'owner'); }
+    // كل الفريق (يشوفون الطلبات)
+    function isStaff()   { return isAdmin() || role() in ['manager', 'support', 'production', 'designer']; }
+    // يشتغلون على التصميم (المكتب + المصمم)
+    function isDesignTeam() { return isOffice() || role() == 'designer'; }
+    // شكل حقل design في الطلب (أو null لما ينشال من التصميم)
+    function validDesign() {
+      return !('design' in changes())
+        || request.resource.data.design == null
+        || (request.resource.data.design is map
+            && request.resource.data.design.get('status', '') in ['new', 'working', 'review', 'changes', 'approved', 'ready']
+            && request.resource.data.design.get('log', []) is list
+            && request.resource.data.design.get('log', []).size() <= 300
+            && request.resource.data.design.get('brief', '') is string
+            && request.resource.data.design.get('brief', '').size() <= 1500);
+    }
+    // المكتب (يكلمون الزبائن ويشوفون بياناتهم)
+    function isOffice()  { return isAdmin() || role() in ['manager', 'support']; }
+    function changes()   { return request.resource.data.diff(resource.data).affectedKeys(); }
     function isOwner(u)  { return signedIn() && request.auth.uid == u; }
+    // سجل الدفعات: قائمة، والخدمة ما تحذف دفعات (تضيف بس)
+    function validPayments() {
+      return !('payments' in changes())
+        || (request.resource.data.payments is list
+            && request.resource.data.payments.size() <= 100
+            && request.resource.data.payments.size() >= resource.data.get('payments', []).size());
+    }
     function validOrderId(id) { return id.matches('^A3M-[A-Z0-9-]{6,40}$'); }
 
     // ───────── المستخدمون ─────────
@@ -47,7 +92,7 @@ service cloud.firestore {
     match /orders/{orderId} {
       // get بمعرّف الطلب (الزبون يتابع طلبه من chat.html). list للأدمن أو لصاحب الحساب فقط.
       allow get:  if validOrderId(orderId) || isAdmin();
-      allow list: if isAdmin()
+      allow list: if isStaff()
                   || (signedIn() && resource.data.userId == request.auth.uid);
 
       // المرحلة 1: إنشاء بشكل صارم. (المرحلة 2: اجعلها false)
@@ -72,15 +117,51 @@ service cloud.firestore {
             || request.resource.data.userId == null
             || (signedIn() && request.resource.data.userId == request.auth.uid));
 
-      // تغيير الحالة/الحذف للأدمن فقط
-      allow update, delete: if isAdmin();
+      // طلب يدوي من اللوحة (المالك والمدير بس): أي حالة، بس لازم source = manual ومين سواه
+      allow create: if (isAdmin() || role() == 'manager')
+        && validOrderId(orderId)
+        && request.resource.data.id == orderId
+        && request.resource.data.source == 'manual'
+        && request.resource.data.createdBy == myEmail()
+        && request.resource.data.keys().hasOnly(
+             ['id','status','createdAt','updatedAt','customer','payment','cart','pricing','statusHistory','userId',
+              'source','createdBy','adminNote','assignedTo','assignedAt','payments'])
+        && request.resource.data.status in ['pending','pending_payment','confirmed','printing','ready','shipped','delivered','cancelled','returned']
+        && request.resource.data.customer.name is string
+        && request.resource.data.customer.name.size() > 0 && request.resource.data.customer.name.size() <= 100
+        && request.resource.data.cart is list
+        && request.resource.data.cart.size() >= 1 && request.resource.data.cart.size() <= 60
+        && request.resource.data.pricing.total is number
+        && request.resource.data.pricing.total >= 0 && request.resource.data.pricing.total <= 50000000;
+
+      // التعديل حسب الرتبة، والحذف النهائي للمالك بس
+      // assignedTo = إيميل العامل الماسك الطلب (الخدمة تعيّن أي أحد، المطبعة تمسكه لنفسها بس)
+      allow update: if ((isAdmin() || role() == 'manager') && validDesign())
+        || (role() == 'support'
+            && changes().hasOnly(['status', 'statusHistory', 'updatedAt', 'adminNote', 'adminUnread', 'assignedTo', 'assignedAt', 'payments', 'design'])
+            && validPayments() && validDesign())
+        || (role() == 'production'
+            && changes().hasOnly(['status', 'statusHistory', 'updatedAt'])
+            && resource.data.get('status', '') in ['confirmed', 'printing', 'ready']
+            && request.resource.data.status in ['confirmed', 'printing', 'ready'])
+        || (role() == 'production'
+            && changes().hasOnly(['assignedTo', 'assignedAt', 'statusHistory', 'updatedAt'])
+            && resource.data.get('status', '') in ['confirmed', 'printing', 'ready']
+            && request.resource.data.assignedTo == myEmail())
+        // المصمم: حقل التصميم بس، وما يقدر يشيل الطلب من التصميم
+        || (role() == 'designer'
+            && resource.data.get('design', null) != null
+            && changes().hasOnly(['design', 'updatedAt'])
+            && request.resource.data.design != null
+            && validDesign());
+      allow delete: if isAdmin();
 
       // ───────── رسائل الشات ─────────
       match /messages/{msgId} {
-        allow get, list: if validOrderId(orderId) || isAdmin();
+        allow get, list: if validOrderId(orderId) || isOffice();
 
         allow create:
-          if isAdmin()
+          if isOffice()
           || (request.resource.data.role == 'customer'
               && exists(/databases/$(database)/documents/orders/$(orderId))
               && request.resource.data.keys().hasOnly(
@@ -95,6 +176,168 @@ service cloud.firestore {
                       && request.resource.data.fileUrl.matches('^https://firebasestorage\\.googleapis\\.com/.*'))));
 
         allow update, delete: if isAdmin();
+      }
+
+      // ───────── بروفات التصميم والملف النهائي (داخل Firestore، حد 5MB، أجزاء ≤ 900KB) ─────────
+      match /proofs/{pid} {
+        allow read: if isStaff();
+        allow create: if isDesignTeam()
+          && request.resource.data.keys().hasOnly(['name', 'type', 'size', 'by', 'at', 'parts', 'kind', 'version', 'note'])
+          && request.resource.data.by == myEmail()
+          && request.resource.data.at == request.time
+          && request.resource.data.name is string && request.resource.data.name.size() <= 120
+          && request.resource.data.type is string
+          && !request.resource.data.type.matches('(?i).*(html|svg|javascript|xml).*')
+          && request.resource.data.size is int && request.resource.data.size <= 5242880
+          && request.resource.data.parts is int && request.resource.data.parts >= 1 && request.resource.data.parts <= 6
+          && request.resource.data.kind in ['proof', 'final']
+          && request.resource.data.version is int
+          && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 300;
+        allow delete: if isAdmin() || role() == 'manager' || (isDesignTeam() && resource.data.by == myEmail());
+
+        match /parts/{part} {
+          allow read: if isStaff();
+          allow create: if isDesignTeam()
+            && part.matches('^[0-9]{3}$')
+            && get(/databases/$(database)/documents/orders/$(orderId)/proofs/$(pid)).data.by == myEmail()
+            && request.resource.data.keys().hasOnly(['data'])
+            && request.resource.data.data is bytes
+            && request.resource.data.data.size() <= 921600;
+          allow delete: if isAdmin() || role() == 'manager'
+            || (isDesignTeam() && get(/databases/$(database)/documents/orders/$(orderId)/proofs/$(pid)).data.by == myEmail());
+        }
+      }
+    }
+
+    // ───────── قوائم الأدمن (لوحة الأدمن الجديدة) ─────────
+    match /adminLists/{listId} {
+      allow read, write: if isStaff();
+    }
+
+    // ───────── ملفات الزبائن: المهام والملاحظات (لوحة الأدمن) ─────────
+    match /adminCustomers/{customerKey} {
+      allow read, write: if isOffice();
+    }
+
+    // ───────── الفريق: المالك يضيف ويعدّل من اللوحة (المفتاح = الإيميل بحروف صغيرة) ─────────
+    match /staff/{email} {
+      // كل الفريق يشوف أسماء بعض (للدردشة ومين ماسك الطلب)
+      allow get:  if isStaff() || (signedIn() && myEmail() == email);
+      allow list: if isStaff();
+      // المالك ما يعدّل مستنده هو (عشان ما يقفل اللوحة على نفسه)
+      allow create, update: if isAdmin() && email != myEmail()
+        && request.resource.data.keys().hasOnly(['email','name','role','disabled','createdAt','createdBy','updatedAt','updatedBy'])
+        && request.resource.data.email == email
+        && request.resource.data.role in ['owner', 'manager', 'support', 'production', 'designer']
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.get('disabled', false) is bool;
+      allow delete: if isAdmin() && email != myEmail();
+    }
+    match /adminAudit/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.by == myEmail();
+      allow update, delete: if false;
+    }
+
+    // ───────── دردشة الفريق ─────────
+    // general = القناة العامة، dm__a@x.com__b@y.com = خاص بين اثنين (الإيميلات مرتبة)
+    function canChannel(cid) {
+      return isStaff() && (cid == 'general' || (cid.matches('dm__.+__.+') && myEmail() in cid.split('__')));
+    }
+    match /teamChannels/{cid} {
+      allow get: if canChannel(cid);
+      allow create, update: if canChannel(cid)
+        && request.resource.data.keys().hasOnly(['type', 'lastAt', 'lastText', 'lastBy'])
+        && request.resource.data.type == (cid == 'general' ? 'general' : 'dm')
+        && request.resource.data.lastBy == myEmail()
+        && request.resource.data.lastAt == request.time
+        && request.resource.data.lastText is string && request.resource.data.lastText.size() <= 200;
+
+      match /messages/{mid} {
+        allow read: if canChannel(cid);
+        allow create: if canChannel(cid)
+          && request.resource.data.keys().hasOnly(['text', 'by', 'at', 'fileUrl', 'fileId', 'fileName', 'fileType', 'fileSize', 'replyTo'])
+          && request.resource.data.by == myEmail()
+          && request.resource.data.at == request.time
+          && request.resource.data.text is string && request.resource.data.text.size() <= 4000
+          && (!('replyTo' in request.resource.data)
+              || (request.resource.data.replyTo is map
+                  && request.resource.data.replyTo.keys().hasOnly(['id', 'by', 'text'])
+                  && request.resource.data.replyTo.text is string && request.resource.data.replyTo.text.size() <= 120))
+          && (!('fileUrl' in request.resource.data)
+              || (request.resource.data.fileUrl is string
+                  && request.resource.data.fileUrl.size() < 1500
+                  && request.resource.data.fileUrl.matches('^https://firebasestorage\\.googleapis\\.com/.*')));
+        // تعديل رسالتك: النص بس
+        allow update: if canChannel(cid) && resource.data.by == myEmail()
+          && changes().hasOnly(['text', 'editedAt'])
+          && request.resource.data.text is string && request.resource.data.text.size() <= 4000
+          && request.resource.data.editedAt == request.time;
+        allow delete: if isAdmin() || (canChannel(cid) && resource.data.by == myEmail());
+      }
+
+      // ملفات الدردشة داخل Firestore (بدون Storage): حد 5MB، مقطّعة لأجزاء ≤ 900KB
+      match /files/{fid} {
+        allow read: if canChannel(cid);
+        allow create: if canChannel(cid)
+          && request.resource.data.keys().hasOnly(['name', 'type', 'size', 'by', 'at', 'parts'])
+          && request.resource.data.by == myEmail()
+          && request.resource.data.at == request.time
+          && request.resource.data.name is string && request.resource.data.name.size() <= 120
+          && request.resource.data.type is string
+          && !request.resource.data.type.matches('(?i).*(html|svg|javascript).*')
+          && request.resource.data.size is int && request.resource.data.size <= 5242880
+          && request.resource.data.parts is int && request.resource.data.parts >= 1 && request.resource.data.parts <= 6;
+        allow delete: if isAdmin() || (canChannel(cid) && resource.data.by == myEmail());
+
+        match /parts/{pid} {
+          allow read: if canChannel(cid);
+          // بس صاحب الملف يضيف أجزاءه
+          allow create: if canChannel(cid)
+            && pid.matches('^[0-9]{3}$')
+            && get(/databases/$(database)/documents/teamChannels/$(cid)/files/$(fid)).data.by == myEmail()
+            && request.resource.data.keys().hasOnly(['data'])
+            && request.resource.data.data is bytes
+            && request.resource.data.data.size() <= 921600;
+          allow delete: if isAdmin()
+            || (canChannel(cid) && get(/databases/$(database)/documents/teamChannels/$(cid)/files/$(fid)).data.by == myEmail());
+        }
+      }
+    }
+
+    // ───────── ملف كل مجموعة (صور وملفات): groupAssets/{مجموعة}/files/{id}/parts ─────────
+    match /groupAssets/{gid} {
+      allow read: if isDesignTeam();
+      allow create, update: if isDesignTeam()
+        && request.resource.data.keys().hasOnly(['name', 'updatedAt', 'updatedBy'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.updatedBy == myEmail();
+
+      match /files/{fid} {
+        allow read: if isDesignTeam();
+        allow create: if isDesignTeam()
+          && request.resource.data.keys().hasOnly(['name', 'type', 'size', 'by', 'at', 'parts', 'note'])
+          && request.resource.data.by == myEmail()
+          && request.resource.data.at == request.time
+          && request.resource.data.name is string && request.resource.data.name.size() <= 120
+          && request.resource.data.type is string
+          && !request.resource.data.type.matches('(?i).*(html|svg|javascript|xml).*')
+          && request.resource.data.size is int && request.resource.data.size <= 5242880
+          && request.resource.data.parts is int && request.resource.data.parts >= 1 && request.resource.data.parts <= 6
+          && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 300;
+        allow delete: if isAdmin() || role() == 'manager' || (isDesignTeam() && resource.data.by == myEmail());
+
+        match /parts/{pid} {
+          allow read: if isDesignTeam();
+          allow create: if isDesignTeam()
+            && pid.matches('^[0-9]{3}$')
+            && get(/databases/$(database)/documents/groupAssets/$(gid)/files/$(fid)).data.by == myEmail()
+            && request.resource.data.keys().hasOnly(['data'])
+            && request.resource.data.data is bytes
+            && request.resource.data.data.size() <= 921600;
+          allow delete: if isAdmin() || role() == 'manager'
+            || (isDesignTeam() && get(/databases/$(database)/documents/groupAssets/$(gid)/files/$(fid)).data.by == myEmail());
+        }
       }
     }
 

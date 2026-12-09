@@ -64,6 +64,8 @@ async function loadAllData() {
     }));
 
     // ── أطلق event: البيانات جاهزة ────────────────────────────
+    // العلامة تخلّي أي سكربت يتحمّل متأخراً يعرف إن الحدث فات
+    window._a3mDataReady = true;
     window.dispatchEvent(new Event("a3m-data-ready"));
     console.log("✦ A3M data loaded:", products.length, "products");
 

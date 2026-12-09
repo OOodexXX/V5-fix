@@ -20,7 +20,8 @@ export function fmtPrice(dzd, currency) {
     return "$" + (dzd / DZD_PER_USD).toFixed(2);
   }
   if (cur === "DZD") {
-    return dzd.toLocaleString() + " دج";
+    // بالعربي "دج"، وبالإنجليزي والفرنسي "DA" (الرمز المعروف للدينار)
+    return dzd.toLocaleString("en-US") + (window.currentLang && window.currentLang !== "ar" ? " DA" : " دج");
   }
   // Generic conversion for EUR / GBP
   const rate   = CURRENCY_RATES[cur] || 1;

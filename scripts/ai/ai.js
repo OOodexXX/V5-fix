@@ -1131,7 +1131,7 @@
 
     // Contact
     if (intent === "contact" || /(تواصل|contact|whatsapp|واتساب|هاتف)/i.test(n)) {
-      return { text: "📞 تواصل معنا:\n\n• **WhatsApp**: wa.me/213555000000\n• **البريد**: contact@a3mprint.dz\n• **Instagram**: @a3mprint\n• **أوقات العمل**: الأحد–الجمعة، 8ص–6م\n\nنرد خلال ساعة 🕐" };
+      return { text: "📞 تواصل معنا:\n\n• **WhatsApp**: wa.me/213550901872\n• **البريد**: contact@a3mprint.dz\n• **Instagram**: @a3mprint\n• **أوقات العمل**: الأحد–الجمعة، 8ص–6م\n\nنرد خلال ساعة 🕐" };
     }
 
     // Design request
@@ -1153,10 +1153,10 @@
     }
 
     // Urgent sentiment
-    if (sen === "urgent") return { text: "🚨 فهمت أن الأمر عاجل!\n\nتواصل مباشرة عبر **WhatsApp**: wa.me/213555000000\nسنرد في أقل من 30 دقيقة ⚡" };
+    if (sen === "urgent") return { text: "🚨 فهمت أن الأمر عاجل!\n\nتواصل مباشرة عبر **WhatsApp**: wa.me/213550901872\nسنرد في أقل من 30 دقيقة ⚡" };
 
     // Negative — handle complaint
-    if (sen === "negative") return { text: "آسف على الإزعاج 😔\n\nيرجى تواصل مع فريقنا مباشرة لحل المشكلة:\n• **WhatsApp**: wa.me/213555000000\n• نضمن حل مشكلتك خلال 24 ساعة ✓" };
+    if (sen === "negative") return { text: "آسف على الإزعاج 😔\n\nيرجى تواصل مع فريقنا مباشرة لحل المشكلة:\n• **WhatsApp**: wa.me/213550901872\n• نضمن حل مشكلتك خلال 24 ساعة ✓" };
 
     // Default — personalized based on top interest
     const topRecs = {
