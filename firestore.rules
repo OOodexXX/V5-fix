@@ -92,12 +92,12 @@ service cloud.firestore {
         && getAfter(orderPath(id)).data.get('userId', '') == request.auth.uid;
     }
     function validStatus(s)  { return s in ['pending','pending_payment','confirmed','printing','ready','shipped','delivered','cancelled','returned']; }
-    function confirmingPendingOrder() {
+    function movingIntoProduction() {
       return resource.data.get('status', '') in ['pending', 'pending_payment']
-        && request.resource.data.get('status', '') == 'confirmed';
+        && request.resource.data.get('status', '') in ['confirmed', 'printing', 'ready', 'shipped', 'delivered'];
     }
     function priceSafeToConfirm() {
-      return !confirmingPendingOrder()
+      return !movingIntoProduction()
         || resource.data.get('source', '') == 'manual'
         || resource.data.get('priceReviewed', false) == true;
     }
