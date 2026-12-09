@@ -63,16 +63,38 @@ export function watchOrders(max, onData, onError, includePrivateCustomer = false
     const orders = await Promise.all(snap.docs.map(async (d) => {
       const order = { ...d.data(), id: d.id };
       const legacyCustomer = order.customer;
-      // Never pass legacy/public customer data to designer or production roles.
+      const legacyPricing = order.pricing;
+      const legacyCart = order.cart || [];
+      // Strip sensitive fields from the objects sent to designer/production UI.
       delete order.customer;
+      delete order.pricing;
+      order.cart = legacyCart.map((line) => {
+        const safeLine = { ...line };
+        delete safeLine.price;
+        return safeLine;
+      });
       if (includePrivateCustomer) {
         try {
           const privateSnap = await getDoc(doc(db, "orderPrivate", d.id));
-          if (privateSnap.exists()) order.customer = privateSnap.get("customer") || {};
-          else if (legacyCustomer) order.customer = legacyCustomer; // visible only to office roles during migration
+          if (privateSnap.exists()) {
+            order.customer = privateSnap.get("customer") || {};
+            order.pricing = privateSnap.get("pricing") || {};
+            const linePrices = privateSnap.get("linePrices") || [];
+            order.cart = order.cart.map((line, index) => ({
+              ...line,
+              price: Number(linePrices[index]?.price) || 0,
+            }));
+          } else {
+            // Legacy orders are visible only to office roles until migration completes.
+            if (legacyCustomer) order.customer = legacyCustomer;
+            if (legacyPricing) order.pricing = legacyPricing;
+            order.cart = legacyCart;
+          }
         } catch (e) {
-          console.warn("private customer record unavailable:", d.id, e && e.code);
-          if (legacyCustomer) order.customer = legacyCustomer; // visible only to office roles during migration
+          console.warn("private order record unavailable:", d.id, e && e.code);
+          if (legacyCustomer) order.customer = legacyCustomer;
+          if (legacyPricing) order.pricing = legacyPricing;
+          order.cart = legacyCart;
         }
       }
       return order;
