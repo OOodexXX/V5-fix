@@ -222,7 +222,8 @@ service cloud.firestore {
         && (
           (isOrderCustomerAfter(orderId)
             && request.resource.data.uid == request.auth.uid
-            && !('payments' in request.resource.data)
+            && (!('payments' in request.resource.data)
+                || (request.resource.data.payments is list && request.resource.data.payments.size() == 0))
             && validCustomer(request.resource.data.customer)
             && validPricing(request.resource.data.pricing))
           ||
