@@ -68,8 +68,16 @@ async function rateLimit(key, max, windowMs) {
 }
 
 function clientIp(req) {
+  // Prefer the platform-derived peer address. Do not trust a client-supplied
+  // first X-Forwarded-For entry as the primary rate-limit identity.
+  const trusted = req.rawRequest?.ip || req.ip;
+  if (typeof trusted === "string" && trusted.trim()) return trusted.trim();
   const xf = req.rawRequest?.headers?.["x-forwarded-for"];
-  return (typeof xf === "string" ? xf.split(",")[0] : req.rawRequest?.ip || "unknown").trim();
+  if (typeof xf === "string" && xf.trim()) {
+    const chain = xf.split(",").map((part) => part.trim()).filter(Boolean);
+    return chain.length ? chain[chain.length - 1] : "unknown";
+  }
+  return "unknown";
 }
 
 /** السعر الحقيقي لسطر في السلة — الاسم والصورة من العميل للعرض فقط */
@@ -480,6 +488,8 @@ exports.chargilyWebhook = onRequest({ secrets: ["CHARGILY_WEBHOOK_SECRET"] }, as
       const o = s.data();
       const expectedAmount = Number(privateSnap.data().pricing?.total);
       if (o.status !== "pending_payment") return; // يمنع إعادة التنفيذ وتغيير حالة طلب مدفوع
+      if (!o.chargilyCheckoutId || String(event.data?.id || "") !== String(o.chargilyCheckoutId))
+        return; // event ID must match the checkout created for this exact order
 
       if (event.type === "checkout.paid") {
         if (!Number.isFinite(expectedAmount) || Number(event.data.amount) !== expectedAmount) {
