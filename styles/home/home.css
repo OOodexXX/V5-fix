@@ -309,11 +309,12 @@ html[class$="-dark"] .hero-btns .btn-outline { background: transparent; }
 .hero-facts b { display: block; font-size: 14px; font-weight: 800; }
 .hero-facts small { display: block; font-size: 12px; color: var(--ink-3); }
 
-/* الشريحة 1: مشهد المنتجات يغطي الهيرو كامل */
+/* الشريحة 1: مشهد المنتجات يغطي الهيرو كامل.
+   المنتجات تحت يمين الصورة، فنثبّتها على اليمين وتحت: لو الشاشة أعرض ينقص الجدار من فوق بس */
 .hero-art--scene { position: static; }
 .hero-art--scene img {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: cover; object-position: right center;
+  object-fit: cover; object-position: right bottom;
 }
 html[class$="-dark"] .hero-art--scene img { filter: brightness(.72) contrast(1.05); }
 /* في الوضع الداكن: تدرّج داكن خلف النص عشان يبقى مقروء فوق الصورة الفاتحة */
@@ -326,6 +327,15 @@ html[class$="-dark"] .hero-slide--scene::after {
 .hero-art--scene img { z-index: -1; }
 .hero-slide--scene { grid-template-columns: minmax(0, 1fr) minmax(0, 560px); }
 html[dir="ltr"] .hero-slide--scene { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); }
+/* التابلت واللابتوب الصغير (صورة hero-scene-tablet، جدارها أكبر): نصغّر المشهد على قد المساحة اللي يمين النص
+   عشان المنتجات ما تجي تحت الكلام. 595px = نهاية النص + هامش، و2.7 و1575px محسوبة على مقاس الصورة */
+@media (min-width: 961px) and (max-width: 1365px) {
+  .hero-art--scene img {
+    top: auto; left: auto; height: auto; max-width: none;
+    width: min((100% - 595px) * 2.7, 1575px);
+    min-width: 100%; min-height: 100%;
+  }
+}
 
 /* الشريحة 2: لقطة المصمم */
 .hero-art--screen { display: grid; place-items: center; }
@@ -844,7 +854,7 @@ html[dir="rtl"] .toast.show { transform: translate(50%, 0); }
   .hero-slide--scene, html[dir="ltr"] .hero-slide--scene { grid-template-columns: 1fr; }
   .hero-art--scene { position: relative; height: 250px; }
   html[class$="-dark"] .hero-slide--scene::after { display: none; }
-  .hero-art--scene img { object-position: 78% center; }
+  .hero-art--scene img { object-position: 60% bottom; }
   .hero-art--screen { padding: 20px 20px 0; }
   .hero-art--cuts { margin-top: 16px; }
   .hero-nav { display: none; }

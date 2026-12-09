@@ -245,7 +245,13 @@
               </ul>
             </div>
             <div class="hero-art hero-art--scene" aria-hidden="true">
-              <img src="assets/home/hero-scene.webp" alt="" width="2400" height="860" fetchpriority="high">
+              <!-- 3 نسخ من نفس المشهد: الجوال (النص تحت الصورة)، التابلت واللابتوب الصغير (جدار أكبر عشان
+                   المشهد يتصغّر وما يجي تحت النص)، والكمبيوتر (المشهد يمين وجدار فاضي يسار تحت النص) -->
+              <picture>
+                <source media="(max-width: 960px)" srcset="assets/home/hero-scene-mobile.webp" width="833" height="331">
+                <source media="(max-width: 1365px)" srcset="assets/home/hero-scene-tablet.webp" width="1583" height="957">
+                <img src="assets/home/hero-scene-desktop.webp" alt="" width="1424" height="540" fetchpriority="high">
+              </picture>
             </div>
           </div>
 
