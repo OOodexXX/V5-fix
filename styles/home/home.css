@@ -123,8 +123,7 @@ html[dir="ltr"] .cat-arrow use { transform: scaleX(-1); transform-origin: center
 
 /* المصمم مفتوح: نخفي الصفحة ونقفل التمرير */
 body.designer-open { overflow: hidden; }
-body.designer-open .site,
-body.designer-open #a3m-bot-wrap { display: none !important; }
+body.designer-open .site { display: none !important; }   /* البوت يبقى ظاهر: يعدّل التصميم بالكلام */
 body.is-locked { overflow: hidden; }
 
 /* ── 3. الأزرار والحقول ───────────────────────────────────── */

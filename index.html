@@ -956,7 +956,7 @@
      السكربتات (الترتيب مهم)
      1. a3m-settings.js  إعدادات اللغة/المظهر/العملة لكل الصفحات
      2. main.js          (module) الخدمات + المتجر + البيانات، ويطلق a3m-ready و a3m-data-ready
-     3. ai.js            المساعد
+     3. bot-math.js + bot-designer.js + ai.js   المساعد (حاسبة، أوامر المصمم، الذكاء)
      4. designer.js      المصمم V4
      5. home.js          سلوك الصفحة الرئيسية (الهيدر، السلايدر، الفلاتر، النوافذ، البحث)
 ════════════════════════════════════════════════════════ -->
@@ -967,6 +967,8 @@
   // window.A3M_AI_MODE  = "proxy";
   // window.A3M_AI_PROXY = "https://europe-west1-a3mmedia-b4abb.cloudfunctions.net/aiChat";
 </script>
+<script src="scripts/ai/bot-math.js" defer></script>
+<script src="scripts/ai/bot-designer.js" defer></script>
 <script src="scripts/ai/ai.js" defer></script>
 <script src="scripts/designer/designer.js" defer></script>
 <script src="scripts/home/home.js" defer></script>

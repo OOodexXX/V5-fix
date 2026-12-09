@@ -602,9 +602,97 @@
         S({ shape: "star", x: W * 0.3, y: H * 0.72, w: m * 0.05, h: m * 0.05, fill: "#f5c542" }),
         S({ shape: "star", x: W * 0.7, y: H * 0.72, w: m * 0.05, h: m * 0.05, fill: "#f5c542" })
       ];
+    } },
+    // ── أنمي (تصاميم أصلية بدون شخصيات محمية) ──
+    { id: "t-otaku", name: "Otaku Mode", tags: ["anime", "modern"], make: function (W, H) {
+      var m = Math.min(W, H);
+      return [
+        S({ shape: "circle", x: W / 2, y: H / 2, w: m * 0.86, h: m * 0.86, fill: "#111318" }),
+        S({ shape: "star", x: W * 0.27, y: H * 0.27, w: m * 0.07, h: m * 0.07, fill: "#f43f5e" }),
+        S({ shape: "star", x: W * 0.74, y: H * 0.73, w: m * 0.05, h: m * 0.05, fill: "#38bdf8" }),
+        T({ text: "オタク", font: "Cairo", size: m * 0.08, x: W / 2, y: H * 0.3, color: "#f43f5e" }),
+        T({ text: "OTAKU", font: "Bebas Neue", bold: false, size: m * 0.2, x: W / 2, y: H * 0.5, color: "#ffffff", spacing: 0.06 }),
+        T({ text: "MODE: ON", font: "Orbitron", size: m * 0.06, x: W / 2, y: H * 0.66, color: "#38bdf8", spacing: 0.2 })
+      ];
+    } },
+    { id: "t-kawaii", name: "Kawaii", tags: ["anime", "occasion"], make: function (W, H) {
+      var m = Math.min(W, H);
+      return [
+        S({ shape: "rounded", radius: 40, x: W / 2, y: H / 2, w: m * 0.82, h: m * 0.5, fill: "#fbcfe8" }),
+        T({ text: "Kawaii", font: "Pacifico", bold: false, size: m * 0.17, x: W / 2, y: H * 0.47, color: "#db2777" }),
+        T({ text: "かわいい", font: "Cairo", size: m * 0.06, x: W / 2, y: H * 0.64, color: "#9d174d" }),
+        S({ shape: "heart", x: W * 0.2, y: H * 0.28, w: m * 0.08, h: m * 0.07, fill: "#f472b6", rot: -15 }),
+        S({ shape: "heart", x: W * 0.8, y: H * 0.72, w: m * 0.07, h: m * 0.06, fill: "#f472b6", rot: 15 }),
+        T({ text: "✨", font: "emoji", bold: false, size: m * 0.08, x: W * 0.8, y: H * 0.27 })
+      ];
+    } },
+    { id: "t-powerup", name: "Power Up!", tags: ["anime", "modern"], make: function (W, H) {
+      var m = Math.min(W, H), els = [];
+      for (var k = 0; k < 12; k++) {
+        var a = k * 30;
+        els.push(S({ shape: "line", x: W / 2 + Math.cos(a * deg) * m * 0.36, y: H / 2 + Math.sin(a * deg) * m * 0.36, w: m * 0.22, h: m * 0.012, fill: "#111318", stroke: "#111318", strokeW: m * 0.012, rot: a }));
+      }
+      return els.concat([
+        T({ text: "力", font: "Cairo", size: m * 0.24, x: W / 2, y: H * 0.42, color: "#dc2626" }),
+        T({ text: "POWER UP!", font: "Permanent Marker", bold: false, size: m * 0.11, x: W / 2, y: H * 0.64, color: "#111318", rot: -6 })
+      ]);
+    } },
+    { id: "t-animelover", name: "I ♥ Anime", tags: ["anime"], make: function (W, H) {
+      var m = Math.min(W, H);
+      return [
+        T({ text: "I", font: "Montserrat", size: m * 0.16, x: W * 0.3, y: H * 0.36, color: "#1e2a52" }),
+        S({ shape: "heart", x: W * 0.55, y: H * 0.36, w: m * 0.17, h: m * 0.15, fill: "#e11d48" }),
+        T({ text: "ANIME", font: "Bebas Neue", bold: false, size: m * 0.22, x: W / 2, y: H * 0.58, color: "#1e2a52", spacing: 0.05 }),
+        T({ text: "アニメ", font: "Cairo", size: m * 0.07, x: W / 2, y: H * 0.75, color: "#e11d48" })
+      ];
+    } },
+    // ── رياضة، ألعاب، سيارات، حيوانات ──
+    { id: "t-champion", name: "Champion", tags: ["modern"], make: function (W, H) {
+      var m = Math.min(W, H);
+      return [
+        S({ shape: "hexagon", x: W / 2, y: H * 0.42, w: m * 0.5, h: m * 0.5, fill: "#14532d" }),
+        T({ text: "⚽", font: "emoji", bold: false, size: m * 0.2, x: W / 2, y: H * 0.42 }),
+        T({ text: "CHAMPION", font: "Bebas Neue", bold: false, size: m * 0.16, x: W / 2, y: H * 0.74, color: "#14532d", spacing: 0.08 }),
+        T({ text: "10", font: "Montserrat", size: m * 0.09, x: W * 0.8, y: H * 0.2, color: "#16a34a" })
+      ];
+    } },
+    { id: "t-gamer", name: "Gamer Mode", tags: ["modern"], make: function (W, H) {
+      var m = Math.min(W, H);
+      return [
+        S({ shape: "rounded", radius: 30, x: W / 2, y: H / 2, w: m * 0.86, h: m * 0.56, fill: "#111318" }),
+        T({ text: "🎮", font: "emoji", bold: false, size: m * 0.15, x: W / 2, y: H * 0.36 }),
+        T({ text: "GAMER", font: "Orbitron", size: m * 0.13, x: W / 2, y: H * 0.54, color: "#22d3ee", spacing: 0.12 }),
+        T({ text: "EAT · SLEEP · PLAY", font: "Orbitron", size: m * 0.04, x: W / 2, y: H * 0.66, color: "#a855f7", spacing: 0.15 })
+      ];
+    } },
+    { id: "t-speed", name: "Speed", tags: ["modern"], make: function (W, H) {
+      var m = Math.min(W, H), els = [];
+      [0.38, 0.46, 0.54].forEach(function (yy, k) { els.push(S({ shape: "rect", x: W * (0.3 - k * 0.04), y: H * yy, w: m * (0.36 - k * 0.06), h: m * 0.018, fill: "#dc2626", opacity: 0.9 - k * 0.2 })); });
+      return els.concat([
+        T({ text: "🏎️", font: "emoji", bold: false, size: m * 0.2, x: W * 0.62, y: H * 0.46 }),
+        T({ text: "FULL SPEED", font: "Bebas Neue", bold: false, size: m * 0.15, x: W / 2, y: H * 0.72, color: "#111318", spacing: 0.06, italic: true })
+      ]);
+    } },
+    { id: "t-catlover", name: "Cat Lover", tags: ["modern", "occasion"], make: function (W, H) {
+      var m = Math.min(W, H);
+      return [
+        S({ shape: "circle", x: W / 2, y: H * 0.42, w: m * 0.56, h: m * 0.56, fill: "#fde68a" }),
+        T({ text: "🐱", font: "emoji", bold: false, size: m * 0.26, x: W / 2, y: H * 0.42 }),
+        T({ text: "Cat Lover", font: "Pacifico", bold: false, size: m * 0.12, x: W / 2, y: H * 0.78, color: "#7a4a26" }),
+        S({ shape: "heart", x: W * 0.78, y: H * 0.2, w: m * 0.07, h: m * 0.06, fill: "#e11d48" })
+      ];
     } }
   ];
-  var TPL_CATS = [{ id: "all", name: "كل القوالب" }, { id: "occasion", name: "مناسبات" }, { id: "modern", name: "تصاميم عصرية" }, { id: "ramadan", name: "رمضان" }, { id: "fav", name: "المفضلة" }];
+  // مواضيع القوالب: البوت يقترح منها حسب اهتمامات الزبون
+  var TPL_TOPICS = {
+    "t-coffee": ["coffee"], "t-coffeetime": ["coffee"], "t-ramadan": ["islamic", "ramadan"], "t-ramadan2": ["islamic", "ramadan"],
+    "t-eid": ["islamic"], "t-birthday": ["birthday", "gift"], "t-kulam": ["birthday", "gift"], "t-special": ["love", "gift"],
+    "t-goodvibes": ["motivation"], "t-nevergiveup": ["motivation", "sport"], "t-dreambig": ["motivation"], "t-name": ["name", "gift"],
+    "t-otaku": ["anime"], "t-kawaii": ["anime", "love"], "t-powerup": ["anime", "sport"], "t-animelover": ["anime", "love"],
+    "t-champion": ["sport"], "t-gamer": ["gaming"], "t-speed": ["cars"], "t-catlover": ["animals", "love"]
+  };
+  TEMPLATES.forEach(function (t) { t.topics = TPL_TOPICS[t.id] || []; });
+  var TPL_CATS = [{ id: "all", name: "كل القوالب" }, { id: "occasion", name: "مناسبات" }, { id: "modern", name: "تصاميم عصرية" }, { id: "ramadan", name: "رمضان" }, { id: "anime", name: "أنمي" }, { id: "fav", name: "المفضلة" }];
 
   // ════════════════════════════════════════════════════════════
   // §6 — الحالة والتاريخ والحفظ
@@ -1456,6 +1544,7 @@
       var ids = [];
       t.make(f.w, f.h).forEach(function (e) { var el = addEl(Object.assign({ name: e.type === "text" ? "" : "" }, e), { silent: true }); ids.push(el.id); });
       UI.sel = []; commit({ rebuild: true }); toast("تم تطبيق قالب «" + t.name + "»", "ok");
+      emitTpl(t, "apply");
     };
     if (els().length) confirmDlg("تطبيق القالب؟", "القالب راح يستبدل العناصر الحالية في هذا الوجه. تقدر ترجع بزر التراجع.", "تطبيق", go); else go();
   }
@@ -1594,6 +1683,11 @@
   }
   function favs(key) { try { return JSON.parse(localStorage.getItem("a3m_dz_" + key) || "[]"); } catch (e) { return []; } }
   function toggleFav(key, id) { var a = favs(key), i = a.indexOf(id); if (i > -1) a.splice(i, 1); else a.push(id); try { localStorage.setItem("a3m_dz_" + key, JSON.stringify(a)); } catch (e) {} return i < 0; }
+  // نبلّغ البوت عن القوالب اللي يحبها الزبون أو يطبّقها (يتعلم اهتماماته منها)
+  function emitTpl(t, action) {
+    if (!t) return;
+    try { window.dispatchEvent(new CustomEvent("a3m-designer-template", { detail: { id: t.id, name: t.name, tags: t.tags, topics: t.topics || [], action: action } })); } catch (e) {}
+  }
 
   // مصغرة قالب: نرسم القالب فعلياً بنفس محرك الرسم
   function tplThumb(t, size) {
@@ -1645,7 +1739,7 @@
       list.forEach(function (t) {
         var b = h("button", { type: "button", class: "dz-tile", title: t.name, onclick: function () { applyTemplate(t); } });
         b.appendChild(tplThumb(t, 260));
-        var fav = h("span", { class: "dz-fav" + (fv.indexOf(t.id) > -1 ? " on" : ""), role: "button", title: "المفضلة", onclick: function (ev) { ev.stopPropagation(); var on = toggleFav("tplfav", t.id); fav.classList.toggle("on", on); if (UI.tplCat === "fav") drawGrid(); } }, icon("heart"));
+        var fav = h("span", { class: "dz-fav" + (fv.indexOf(t.id) > -1 ? " on" : ""), role: "button", title: "المفضلة", onclick: function (ev) { ev.stopPropagation(); var on = toggleFav("tplfav", t.id); fav.classList.toggle("on", on); emitTpl(t, on ? "fav" : "unfav"); if (UI.tplCat === "fav") drawGrid(); } }, icon("heart"));
         b.appendChild(fav); grid.appendChild(b);
       });
     }
@@ -2474,6 +2568,7 @@
       UI.sel = []; UI.zoom = 1; UI.panX = UI.panY = 0;
       renderAll();
       setTimeout(resize, 30);
+      try { window.dispatchEvent(new Event("a3m-designer-opened")); } catch (e) {}
     };
     kvGet("draft").then(function (pack) {
       // نرجّع آخر مسودة إذا نفس المنتج (أو ما اختار منتج)، غير كذا نبدأ تصميم جديد
@@ -2494,6 +2589,237 @@
     if (typeof window._a3mShowPage === "function") window._a3mShowPage();
   }
 
+  // ════════════════════════════════════════════════════════════
+  // §bot — جسر A3M Bot: البوت يقرأ التصميم وينفّذ أوامر الزبون
+  //   A3MDesigner.bot.describe()      → ملخص التصميم الحالي (للبوت وللذكاء الاصطناعي)
+  //   A3MDesigner.bot.run([actions])  → ينفّذ أوامر، ويرجّع { done, errors, ask }
+  // كل التعديلات تنحفظ بخطوة وحدة في التاريخ، فزر «تراجع» يرجّعها كلها.
+  // ════════════════════════════════════════════════════════════
+  var BOT_TYPE_NAMES = { text: "النص", shape: "الشكل", image: "الصورة", sticker: "الملصق" };
+  function botKind(e) { return e.type === "text" && e.font === "emoji" ? "sticker" : e.type; }
+  function botLabel(e) {
+    var k = botKind(e);
+    if (k === "text") return "النص «" + String(e.text || "").replace(/\n/g, " ").slice(0, 24) + "»";
+    if (k === "sticker") return "الملصق " + e.text;
+    if (k === "shape") { var sh = SHAPES.filter(function (x) { return x.id === e.shape; })[0]; return "الشكل «" + (sh ? sh.name : e.shape) + "»"; }
+    return e.name || "الصورة";
+  }
+  function botNorm(t) { return String(t || "").toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[ً-ْ]/g, "").trim(); }
+  function botDescribe() {
+    var p = P(), f = F();
+    var list = els().map(function (e, i) {
+      var o = { n: i + 1, id: e.id, kind: botKind(e), label: botLabel(e), selected: UI.sel.indexOf(e.id) > -1 };
+      if (e.type === "text") { o.text = e.text; o.color = e.color; o.font = e.font; }
+      if (e.type === "shape") { o.shape = e.shape; o.color = e.fill || e.stroke; }
+      if (e.locked) o.locked = true;
+      return o;
+    });
+    return {
+      open: !!UI.open, product: D.productId, productName: p.name, productColor: D.color, productColors: p.colors.slice(),
+      face: D.faceId, faceName: f.name, faces: p.faces.map(function (x) { return x.id; }),
+      background: FD().bg, elements: list,
+      products: Object.keys(PRODUCTS), fonts: FONTS.map(function (x) { return x.id; }), shapes: SHAPES.map(function (x) { return x.id; }),
+      templates: TEMPLATES.map(function (t) { return { id: t.id, name: t.name, topics: t.topics || [] }; })
+    };
+  }
+  // يحدد العناصر المقصودة. target: { id | ids | ref: selected|all|last|first | kind | shape | match | index }
+  function botResolve(target, wantKinds) {
+    target = target || {};
+    var all = els().slice();
+    if (target.id) { var e1 = byId(target.id); return e1 ? { list: [e1] } : { error: "العنصر هذا ما عاد موجود" }; }
+    if (target.ids) return { list: target.ids.map(byId).filter(Boolean) };
+    var pool = all;
+    if (target.kind) pool = pool.filter(function (e) { return botKind(e) === target.kind; });
+    else if (wantKinds) pool = pool.filter(function (e) { return wantKinds.indexOf(botKind(e)) > -1; });
+    if (target.shape) pool = pool.filter(function (e) { return e.type === "shape" && e.shape === target.shape; });
+    if (target.match) {
+      var q = botNorm(target.match);
+      pool = pool.filter(function (e) { return e.type === "text" && botNorm(e.text).indexOf(q) > -1; });
+      if (!pool.length) return { error: "ما لقيت نص فيه «" + target.match + "»" };
+    }
+    if (target.color) pool = pool.filter(function (e) { return (e.color || e.fill || "").toLowerCase() === String(target.color).toLowerCase(); });
+    if (target.ref === "all") return pool.length ? { list: pool } : { error: "ما في عناصر من هذا النوع" };
+    if (target.ref === "last") return pool.length ? { list: [pool[pool.length - 1]] } : { error: "ما في عناصر" };
+    if (target.ref === "first") return pool.length ? { list: [pool[0]] } : { error: "ما في عناصر" };
+    if (target.index) { var e2 = pool[target.index - 1]; return e2 ? { list: [e2] } : { error: "ما في عنصر رقم " + target.index }; }
+    if (target.ref === "selected" || !(target.shape || target.match || target.color)) {
+      var sel = selEls().filter(function (e) { return pool.indexOf(e) > -1; });
+      if (sel.length) return { list: sel };
+      if (target.ref === "selected") return { error: "ما في عنصر محدد. حدد العنصر بالضغط عليه أو قل لي اسمه" };
+    }
+    if (!pool.length) return { error: all.length ? "ما لقيت " + (BOT_TYPE_NAMES[target.kind] || "العنصر") + " في التصميم" : "التصميم فاضي، ما في عناصر" };
+    if (pool.length === 1) return { list: pool };
+    return { ask: { msg: "عندك أكثر من عنصر. أي واحد تقصد؟", options: pool.slice(0, 6).map(function (e) { return { label: botLabel(e), id: e.id, color: e.type === "shape" ? (e.fill || e.stroke) : (botKind(e) === "text" ? e.color : null) }; }) } };
+  }
+  function hexRgb(h) { h = String(h).replace("#", ""); if (h.length === 3) h = h.split("").map(function (c) { return c + c; }).join(""); var n = parseInt(h, 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+  function nearestColor(hex, list) {
+    var a = hexRgb(hex), best = list[0], bd = 1e9;
+    list.forEach(function (c) { var b = hexRgb(c), d = Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2); if (d < bd) { bd = d; best = c; } });
+    return best;
+  }
+  var HEX_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+  function botRun(actions) {
+    var out = { done: [], errors: [], ask: null, changed: false };
+    if (!UI.open) { out.errors.push("المصمم مو مفتوح"); return out; }
+    (Array.isArray(actions) ? actions : [actions]).slice(0, 12).forEach(function (a) {
+      if (!a || out.ask) return;
+      var r, f = F(), m = Math.min(f.w, f.h);
+      var need = function (kinds) {
+        r = botResolve(a.target, kinds);
+        if (r.ask) { out.ask = Object.assign({ action: a }, r.ask); return null; }
+        if (r.error) { out.errors.push(r.error); return null; }
+        // نحدد العنصر اللي اشتغلنا عليه، عشان الأمر الجاي («كبّره»، «خليه أحمر») يروح له
+        if (a.op !== "delete") UI.sel = r.list.map(function (e) { return e.id; });
+        return r.list;
+      };
+      switch (a.op) {
+        case "delete": {
+          var l = need(); if (!l) break;
+          var unl = l.filter(function (e) { return !e.locked; });
+          if (!unl.length) { out.errors.push("العنصر مقفول — افتح القفل أولاً"); break; }
+          var ids = unl.map(function (e) { return e.id; });
+          FD().els = els().filter(function (e) { return ids.indexOf(e.id) < 0; });
+          UI.sel = UI.sel.filter(function (id) { return ids.indexOf(id) < 0; });
+          out.done.push("حذفت " + (unl.length === 1 ? botLabel(unl[0]) : unl.length + " عناصر")); out.changed = true; break;
+        }
+        case "color": {
+          if (!HEX_RE.test(a.color || "")) { out.errors.push("ما عرفت اللون"); break; }
+          var lc = need(["text", "shape"]); if (!lc) break;
+          lc.forEach(function (e) { if (e.type === "text") e.color = a.color; else if (e.type === "shape") { if (e.fill) e.fill = a.color; else e.stroke = a.color; } });
+          out.done.push("غيّرت لون " + (lc.length === 1 ? botLabel(lc[0]) : lc.length + " عناصر")); out.changed = true; break;
+        }
+        case "text": {
+          if (!a.text) { out.errors.push("وش النص الجديد؟"); break; }
+          var lt = need(["text"]); if (!lt) break;
+          lt.slice(0, 1).forEach(function (e) { e.text = String(a.text).slice(0, 200); fitText(e); });
+          out.done.push("غيّرت النص إلى «" + a.text + "»"); out.changed = true; break;
+        }
+        case "replaceText": {
+          var cnt = 0;
+          els().forEach(function (e) { if (e.type === "text" && a.from && e.text.indexOf(a.from) > -1) { e.text = e.text.split(a.from).join(a.to || ""); fitText(e); cnt++; } });
+          if (cnt) { out.done.push("بدّلت «" + a.from + "» بـ «" + (a.to || "") + "»"); out.changed = true; } else out.errors.push("ما لقيت «" + a.from + "» في النصوص");
+          break;
+        }
+        case "font": {
+          var fid = FONTS.filter(function (x) { return botNorm(x.id) === botNorm(a.font); })[0];
+          if (!fid) { out.errors.push("الخط «" + a.font + "» مو موجود"); break; }
+          var lf = need(["text"]); if (!lf) break;
+          lf.forEach(function (e) { e.font = fid.id; ensureFont(e.font, e.bold); fitText(e); });
+          out.done.push("غيّرت الخط إلى " + fid.id); out.changed = true; break;
+        }
+        case "size": {
+          var sc = clamp(Number(a.scale) || 1, 0.2, 5);
+          var ls = need(); if (!ls) break;
+          ls.forEach(function (e) { if (e.type === "text") { e.size *= sc; fitText(e); } else { e.w *= sc; e.h *= sc; } });
+          out.done.push((sc >= 1 ? "كبّرت " : "صغّرت ") + (ls.length === 1 ? botLabel(ls[0]) : ls.length + " عناصر")); out.changed = true; break;
+        }
+        case "move": {
+          var lm = need(); if (!lm) break;
+          var step = m * 0.12;
+          lm.forEach(function (e) {
+            switch (a.to) {
+              case "center": e.x = f.w / 2; e.y = f.h / 2; break;
+              case "hcenter": e.x = f.w / 2; break;
+              case "top": e.y = Math.max(e.h / 2 + 2, f.h * 0.18); break;
+              case "bottom": e.y = Math.min(f.h - e.h / 2 - 2, f.h * 0.82); break;
+              case "left": e.x = Math.max(e.w / 2 + 2, f.w * 0.2); break;
+              case "right": e.x = Math.min(f.w - e.w / 2 - 2, f.w * 0.8); break;
+              case "up": e.y -= step; break;
+              case "down": e.y += step; break;
+              case "leftStep": e.x -= step; break;
+              case "rightStep": e.x += step; break;
+            }
+          });
+          out.done.push("حرّكت " + (lm.length === 1 ? botLabel(lm[0]) : lm.length + " عناصر")); out.changed = true; break;
+        }
+        case "rotate": {
+          var lr = need(); if (!lr) break;
+          lr.forEach(function (e) { e.rot = a.set != null ? Number(a.set) || 0 : ((e.rot || 0) + (Number(a.deg) || 0)) % 360; });
+          out.done.push("دوّرت " + (lr.length === 1 ? botLabel(lr[0]) : lr.length + " عناصر")); out.changed = true; break;
+        }
+        case "style": {
+          var lb = need(["text"]); if (!lb) break;
+          lb.forEach(function (e) { ["bold", "italic", "underline"].forEach(function (k) { if (a[k] != null) e[k] = !!a[k]; }); ensureFont(e.font, e.bold); fitText(e); });
+          out.done.push("عدّلت شكل الخط"); out.changed = true; break;
+        }
+        case "opacity": {
+          var lo = need(); if (!lo) break;
+          lo.forEach(function (e) { e.opacity = clamp(Number(a.value), 0.05, 1); });
+          out.done.push("غيّرت الشفافية"); out.changed = true; break;
+        }
+        case "addText": {
+          var el = T({ text: String(a.text || "اكتب نصك هنا").slice(0, 200), font: a.font && FONTS.some(function (x) { return x.id === a.font; }) ? a.font : (isAr(a.text) ? "Cairo" : "Montserrat"), size: m * (a.rel || 0.11), x: f.w / 2, y: a.pos === "top" ? f.h * 0.2 : a.pos === "bottom" ? f.h * 0.8 : f.h / 2, color: HEX_RE.test(a.color || "") ? a.color : (lum(D.color) < 0.45 ? "#ffffff" : "#111318"), name: "" });
+          addEl(el, { silent: true }); UI.sel = [el.id];
+          out.done.push("أضفت النص «" + el.text + "»"); out.changed = true; break;
+        }
+        case "addShape": {
+          if (!SHAPES.some(function (x) { return x.id === a.shape; })) { out.errors.push("الشكل مو متوفر"); break; }
+          var sm = m * 0.35;
+          var se = S({ shape: a.shape, x: f.w / 2, y: f.h / 2, w: sm, h: a.shape === "line" ? 1 : sm, fill: HEX_RE.test(a.color || "") ? a.color : "#5b4cf0" });
+          if (a.shape === "line") { se.stroke = se.fill; se.strokeW = Math.max(0.6, sm * 0.03); se.h = se.strokeW; }
+          if (a.shape === "ring" || a.shape === "frame") { se.stroke = se.fill; se.fill = ""; se.strokeW = Math.max(0.6, sm * 0.04); }
+          if (a.shape === "rounded") se.radius = 20;
+          addEl(se, { silent: true }); UI.sel = [se.id];
+          out.done.push("أضفت " + botLabel(se)); out.changed = true; break;
+        }
+        case "addSticker": {
+          var ch = String(a.char || "").slice(0, 8); if (!ch) break;
+          var st = T({ text: ch, font: "emoji", bold: false, size: m * 0.22, x: f.w / 2, y: f.h / 2, name: "ملصق " + ch });
+          addEl(st, { silent: true }); UI.sel = [st.id];
+          out.done.push("أضفت الملصق " + ch); out.changed = true; break;
+        }
+        case "bg": {
+          if (a.color === null || a.color === "none") FD().bg = null;
+          else if (HEX_RE.test(a.color || "")) FD().bg = { type: "color", color: a.color };
+          else if (a.a && a.b && HEX_RE.test(a.a) && HEX_RE.test(a.b)) FD().bg = { type: "grad", a: a.a, b: a.b };
+          else { out.errors.push("ما عرفت لون الخلفية"); break; }
+          out.done.push(FD().bg ? "غيّرت الخلفية" : "شلت الخلفية"); out.changed = true; break;
+        }
+        case "productColor": {
+          if (!HEX_RE.test(a.color || "")) { out.errors.push("ما عرفت اللون"); break; }
+          var pc = nearestColor(a.color, P().colors);
+          D.color = pc;
+          out.done.push("غيّرت لون " + P().name + (pc.toLowerCase() !== a.color.toLowerCase() ? " لأقرب لون متوفر" : "")); out.changed = true; break;
+        }
+        case "product": {
+          if (!PRODUCTS[a.id]) { out.errors.push("المنتج مو متوفر في المصمم"); break; }
+          setProduct(a.id, a.sub); renderLib();
+          out.done.push("غيّرت المنتج إلى " + P().name); out.changed = true; break;
+        }
+        case "template": {
+          var t = TEMPLATES.filter(function (x) { return x.id === a.id; })[0];
+          if (!t) { out.errors.push("القالب مو موجود"); break; }
+          FD().els = [];
+          t.make(f.w, f.h).forEach(function (e) { addEl(e, { silent: true }); });
+          UI.sel = []; emitTpl(t, "apply");
+          out.done.push("طبّقت قالب «" + t.name + "»"); out.changed = true; break;
+        }
+        case "clear": {
+          if (!els().length && !FD().bg) { out.errors.push("التصميم فاضي أصلاً"); break; }
+          FD().els = []; FD().bg = null; UI.sel = [];
+          out.done.push("مسحت كل العناصر"); out.changed = true; break;
+        }
+        case "face": {
+          if (!P().faces.some(function (x) { return x.id === a.id; })) { out.errors.push("هذا المنتج ما فيه هذا الوجه"); break; }
+          setFace(a.id); out.done.push("انتقلت للوجه «" + F().name + "»"); break;
+        }
+        case "duplicate": {
+          var ld = need(); if (!ld) break;
+          var nids = [];
+          ld.forEach(function (e) { var c = cloneEl(e, Math.min(f.w, f.h) * 0.06); els().push(c); nids.push(c.id); });
+          UI.sel = nids;
+          out.done.push("نسخت " + (ld.length === 1 ? botLabel(ld[0]) : ld.length + " عناصر")); out.changed = true; break;
+        }
+        case "select": { var lsel = need(); if (!lsel) break; setSel(lsel.map(function (e) { return e.id; })); out.done.push("حددت " + botLabel(lsel[0])); break; }
+        case "undo": undo(); out.done.push("تراجعت خطوة"); break;
+        case "redo": redo(); out.done.push("رجّعت الخطوة"); break;
+        default: out.errors.push("أمر غير معروف");
+      }
+    });
+    if (out.changed) commit({ rebuild: true });
+    return out;
+  }
+
   // ── الواجهة العامة ──
   window._A3MCanvas = window._A3MCanvas || { canvasProdType: null };
   window.openDesigner = openDesigner;
@@ -2501,5 +2827,6 @@
   window.closeDesignerModal = closeDesigner;
   window._a3mDesignerReady = true;
   // للاختبار والتطوير
-  window.A3MDesigner = { state: D, ui: UI, products: PRODUCTS, templates: TEMPLATES, calcPrice: calcPrice, quality: qualityReport, printCanvas: printCanvas, mockup: mockup, addText: addText, addShape: addShape, setProduct: setProduct, setFace: setFace, applyTemplate: function (id) { applyTemplate(TEMPLATES.filter(function (t) { return t.id === id; })[0]); }, select: setSel, undo: undo, redo: redo, act: act, set3D: set3D, importFiles: importFiles };
+  window.A3MDesigner = { state: D, ui: UI, products: PRODUCTS, templates: TEMPLATES, calcPrice: calcPrice, quality: qualityReport, printCanvas: printCanvas, mockup: mockup, addText: addText, addShape: addShape, setProduct: setProduct, setFace: setFace, applyTemplate: function (id) { applyTemplate(TEMPLATES.filter(function (t) { return t.id === id; })[0]); }, select: setSel, undo: undo, redo: redo, act: act, set3D: set3D, importFiles: importFiles, bot: { describe: botDescribe, run: botRun } };
+  window.dispatchEvent(new Event("a3m-designer-ready"));
 })();

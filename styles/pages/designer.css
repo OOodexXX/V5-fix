@@ -70,7 +70,12 @@
 .dz button { font-family: inherit; cursor: pointer; color: inherit; }
 .dz input, .dz select, .dz textarea { font-family: inherit; color: var(--dz-text); }
 .dz [hidden] { display: none !important; }
-body.designer-open #a3m-bot-wrap { display: none !important; }
+/* البوت يبقى ظاهر فوق المصمم عشان الزبون يقدر يطلب تعديلات بالكلام */
+body.designer-open #a3m-bot-wrap { z-index: 9500; bottom: 96px !important; }
+/* الجوال: شريط التكبير والوجه (أمام/خلف) يقع على ارتفاع 72 إلى 114px من الأسفل، فنرفع زر البوت فوقه */
+@media (max-width: 860px) {
+  body.designer-open #a3m-bot-wrap { bottom: 124px !important; }
+}
 
 .dz-i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 

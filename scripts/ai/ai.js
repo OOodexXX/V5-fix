@@ -1,5 +1,7 @@
 // ================================================================
-//  ai.js — A3M Print — A3M Bot v4.0
+//  ai.js — A3M Print — A3M Bot v5.0
+//  ✅ v5: حاسبة (bot-math.js)، أوامر المصمم بالكلام (bot-designer.js)،
+//         اقتراحات حسب الذوق، تتبع الطلب، الدارجة والفرنسية
 //  ✅ v4 FEATURES:
 //  1. 📌 Draggable — ضغط مطوّل يفعّل السحب
 //  2. 🧠 Personalization Engine — يتعلم اهتمامات المستخدم
@@ -18,7 +20,7 @@
   const BOT_NAME        = "A3M Bot";
   const FALLBACK_EMOJI  = "🤖";
   const MAX_SAVED_CHATS = 8;
-  const VERSION         = "4.0";
+  const VERSION         = "5.0";
   let _robotSrc = null;
 
   // ════════════════════════════════════════════════════════════
@@ -94,6 +96,312 @@
       return t && (Date.now() - t) < cooldownMs;
     },
   };
+
+
+  // ════════════════════════════════════════════════════════════
+  // 🎌 TOPICS — اهتمامات الزبون (أنمي، رياضة، …) ومفضلته
+  //    تنحفظ في a3m_user_profile.topics (لكل زبون على جهازه)
+  //    مصادرها: كلامه مع البوت، القوالب اللي يضغط عليها ♥، والقوالب اللي يطبّقها
+  // ════════════════════════════════════════════════════════════
+
+  const Topics = {
+    meta(k) { return (window.A3MBotDesigner?.TOPICS || {})[k] || { name: k, emoji: "✨" }; },
+    add(k, w = 1) {
+      const p = Profile.load(); p.topics = p.topics || {};
+      p.topics[k] = Math.max(-20, Math.min(100, (p.topics[k] || 0) + w));
+      Profile.save();
+    },
+    like(k)   { const p = Profile.load(); p.likes = p.likes || {}; p.likes[k] = Date.now(); this.add(k, 10); },
+    unlike(k) { const p = Profile.load(); if (p.likes) delete p.likes[k]; p.topics = p.topics || {}; p.topics[k] = -10; Profile.save(); },
+    top(n = 3) {
+      const p = Profile.load(), t = p.topics || {}, likes = p.likes || {};
+      return Object.keys(t).filter(k => t[k] > 0)
+        .sort((a, b) => (t[b] + (likes[b] ? 50 : 0)) - (t[a] + (likes[a] ? 50 : 0))).slice(0, n);
+    },
+  };
+
+  window.addEventListener("a3m-designer-template", (e) => {
+    const d = e.detail || {}; const w = d.action === "fav" ? 5 : d.action === "unfav" ? -5 : 2;
+    (d.topics || []).forEach(k => Topics.add(k, w));
+  });
+
+  const LIKE_RE    = /(احب|نحب|حبيت|يعجبني|تعجبني|عاجبني|عاجبتني|مهتم|مهووس|اموت في|اعشق|نموت على|fan|i love|i like|j'aime|j adore|j'adore)/;
+  const DISLIKE_RE = /(ما احب|ما نحب|ماحب|ما يعجبني|ما تعجبني|ماعجبنيش|ما عجبني|اكره|مو حلو|i hate|don't like|dont like|je n'aime pas|j'aime pas)/;
+  const RECO_RE    = /(اقترح|اقتراح|اقتراحات|تنصحني|انصحني|عطني فكره|اعطني فكره|فكره تصميم|افكار|وش يناسبني|شو يناسبني|ايش يناسبني|suggest|recommend|propose|idee|idée)/;
+
+  // يتعلم من كلام الزبون، ويرجّع ملاحظة لو قال صراحة يحب/ما يحب شي
+  function learnFromText(text) {
+    const B = window.A3MBotDesigner; if (!B) return null;
+    const n = B.norm(text), topics = B.topicsIn(text);
+    if (!topics.length) return null;
+    if (DISLIKE_RE.test(n)) { topics.forEach(k => Topics.unlike(k)); return { kind: "unlike", topics }; }
+    if (LIKE_RE.test(n))    { topics.forEach(k => Topics.like(k));   return { kind: "like", topics }; }
+    topics.forEach(k => Topics.add(k, 1));
+    return null;
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // 🎨 DESIGNER CONTROL — البوت يعدّل التصميم فعلياً
+  // ════════════════════════════════════════════════════════════
+
+  const designerOpen = () => !!window.A3MDesigner?.ui?.open;
+  const designerDesc = () => { try { return window.A3MDesigner?.bot?.describe() || null; } catch { return null; } };
+
+  function openDesignerAndWait(cat) {
+    return new Promise((resolve) => {
+      if (designerOpen()) return resolve(true);
+      if (typeof window.openDesigner !== "function") return resolve(false);
+      const done = () => { clearTimeout(t); window.removeEventListener("a3m-designer-opened", done); resolve(true); };
+      const t = setTimeout(done, 3500);
+      window.addEventListener("a3m-designer-opened", done);
+      window.openDesigner("scratch", cat || null);
+    });
+  }
+
+  async function runDesignerActions(actions, openCat) {
+    if (!designerOpen()) {
+      const ok = await openDesignerAndWait(openCat);
+      if (!ok || !window.A3MDesigner?.bot) return { text: "المصمم ما تحمّل بعد، جرّب بعد ثواني 🙏" };
+    }
+    const r = window.A3MDesigner.bot.run(actions);
+    return designerResultReply(r);
+  }
+
+  function designerResultReply(r) {
+    const lines = [];
+    r.done.forEach(d => lines.push("✅ " + d));
+    r.errors.forEach(e => lines.push("⚠️ " + e));
+    const buttons = [];
+    if (r.ask) {
+      lines.push((lines.length ? "\n" : "") + "🤔 " + r.ask.msg);
+      r.ask.options.forEach(o => buttons.push({
+        label: o.label + (o.color && window.A3MBotDesigner?.colorName ? " (" + window.A3MBotDesigner.colorName(o.color) + ")" : ""),
+        run: () => respond(() => designerResultReply(window.A3MDesigner.bot.run([Object.assign({}, r.ask.action, { target: { id: o.id } })]))),
+      }));
+    } else if (r.done.length && r.changed !== false) {
+      buttons.push({ label: "↩️ تراجع", run: () => respond(() => designerResultReply(window.A3MDesigner.bot.run([{ op: "undo" }]))) });
+    }
+    if (!lines.length) lines.push("ما تغيّر شي 🤷");
+    return { text: lines.join("\n"), buttons };
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // 💡 RECOMMENDATIONS — اقتراحات حسب اهتمامات الزبون
+  // ════════════════════════════════════════════════════════════
+
+  const ALL_TOPIC_KEYS = ["anime", "sport", "gaming", "islamic", "love", "motivation", "coffee", "birthday", "cars", "animals"];
+
+  function templatesFor(topic) {
+    return (window.A3MDesigner?.templates || []).filter(t => (t.topics || []).includes(topic));
+  }
+
+  function recommend(topic, intro) {
+    topic = topic || Topics.top(1)[0];
+    if (!topic) {
+      return {
+        text: (intro ? intro + "\n\n" : "") + "عشان أقترح عليك صح، وش أكثر شي تحبه؟ 👇\nأحفظ اختيارك وأقترح عليك على ذوقك كل مرة.",
+        buttons: ALL_TOPIC_KEYS.slice(0, 8).map(k => ({ label: Topics.meta(k).emoji + " " + Topics.meta(k).name.replace(/^ال/, ""), run: () => { Topics.like(k); respond(() => recommend(k, `تمام، حفظت إنك تحب ${Topics.meta(k).name} ${Topics.meta(k).emoji}`)); } })),
+      };
+    }
+    const m = Topics.meta(topic), list = templatesFor(topic);
+    const head = intro || `بما إنك تحب ${m.name} ${m.emoji}`;
+    if (!list.length) {
+      return {
+        text: `${head}\n\nما عندنا قوالب جاهزة لـ ${m.name} للحين، بس تقدر ترفع أي صورة أو رسمة تعجبك في المصمم ونطبعها لك على تيشرت أو هودي أو كوب 🎨\n\n💡 نصيحة: اختر صورة بدقة عالية (PNG) عشان تطلع الطباعة واضحة.`,
+        buttons: [{ label: "🎨 افتح المصمم", run: () => { openDesignerAndWait("tshirt"); } }],
+      };
+    }
+    return {
+      text: `${head}\n\nهذي تصاميم ممكن تعجبك، اضغط على أي واحد وأطبّقه لك في المصمم 👇\n\nوبعدها تقدر تقول لي: «غير الكتابة إلى اسمك» أو «خلي التيشرت أسود».`,
+      buttons: list.slice(0, 4).map(t => ({ label: "🎨 " + t.name, run: () => respond(() => runDesignerActions([{ op: "template", id: t.id }], "tshirt")) })),
+    };
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // 🛠️ LOCAL TOOLS — أشياء البوت يسويها بنفسه بدون ذكاء اصطناعي
+  // ════════════════════════════════════════════════════════════
+
+  async function localTools(text, learned) {
+    const B = window.A3MBotDesigner;
+    // 1) أوامر المصمم
+    if (B) {
+      const cmd = B.parse(text, designerDesc() || { open: false, templates: (window.A3MDesigner?.templates || []).map(t => ({ id: t.id, name: t.name, topics: t.topics })) });
+      if (cmd && cmd.actions?.length) {
+        if (cmd.topic) Topics.add(cmd.topic, 3);
+        return runDesignerActions(cmd.actions, cmd.openDesigner);
+      }
+    }
+    // 2) الحساب
+    const math = window.A3MMath?.answer(text);
+    if (math) return math;
+    // 3) «أنا أحب الأنمي» / «ما أحب الرياضة»
+    if (learned?.kind === "like") {
+      const k = learned.topics[0], m = Topics.meta(k);
+      return recommend(k, `حلو! حفظت إنك تحب ${m.name} ${m.emoji}\nمن الحين بقترح عليك تصاميم على ذوقك.`);
+    }
+    if (learned?.kind === "unlike") {
+      const m = Topics.meta(learned.topics[0]);
+      return { text: `تمام، شلت ${m.name} من اهتماماتك ✅ ما راح أقترحها عليك.` };
+    }
+    // 4) «اقترح لي تصميم»
+    if (B && RECO_RE.test(B.norm(text))) return recommend(B.topicsIn(text)[0]);
+    // 5) أسئلة شائعة وتتبع الطلب
+    return faqAnswer(text);
+  }
+
+
+  // ════════════════════════════════════════════════════════════
+  // 📚 FAQ + 📦 تتبع الطلب — يفهم الفصحى والدارجة والفرنسية
+  // ════════════════════════════════════════════════════════════
+
+  const ORDER_RE = /\bA3M-[A-Z0-9-]{6,40}\b/i;
+  const ST_AR = { pending: "🆕 جديد، ينتظر التأكيد", confirmed: "✅ مؤكد", printing: "🖨️ في الطباعة", shipped: "🚚 انشحن وفي الطريق", delivered: "📦 تم التسليم", cancelled: "❌ ملغي" };
+  const FUNCTIONS_URL = "https://europe-west1-a3mmedia-b4abb.cloudfunctions.net";
+
+  function localOrders() { try { const o = JSON.parse(localStorage.getItem("a3m_orders") || "[]"); return Array.isArray(o) ? o.filter(x => x && x.id) : []; } catch { return []; } }
+
+  async function trackOrder(id) {
+    id = String(id).toUpperCase();
+    let status = null;
+    try {
+      const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 8000);
+      const r = await fetch(FUNCTIONS_URL + "/getOrderStatus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: { orderId: id } }), signal: ctrl.signal }).finally(() => clearTimeout(t));
+      const d = await r.json().catch(() => null);
+      if (r.ok && d && d.result) status = d.result.status;
+      else if (d && d.error && /not.?found|NOT_FOUND/i.test(d.error.status || d.error.message || "")) return { text: `ما لقيت طلب بالرقم **${id}** 🤔\nتأكد من الرقم (تلقاه في رسالة التأكيد أو في حسابك).` };
+    } catch { /* السيرفر مو متاح: نستعمل النسخة المحفوظة في الجهاز */ }
+    const local = localOrders().find(o => String(o.id).toUpperCase() === id);
+    if (!status && local) status = local.status || "pending";
+    if (!status) return { text: `ما قدرت أجيب حالة الطلب **${id}** الحين 🙏\nتقدر تسأل الفريق مباشرة من صفحة المحادثة.`, buttons: [{ label: "💬 كلّم الفريق", run: () => { location.href = chatHref(id); } }] };
+    const steps = ["pending", "confirmed", "printing", "shipped", "delivered"], i = steps.indexOf(status);
+    const bar = i < 0 ? "" : "\n\n" + steps.map((s2, k) => (k <= i ? "🟢" : "⚪")).join("──");
+    return {
+      text: `📦 طلب **${id}**\nالحالة: **${ST_AR[status] || status}**${bar}${status === "shipped" ? "\n\nالتوصيل عادة من 3 إلى 7 أيام حسب الولاية." : ""}`,
+      buttons: [{ label: "💬 اسأل الفريق عن طلبك", run: () => { location.href = chatHref(id); } }],
+    };
+  }
+  function chatHref(id) { return (/\/pages\//.test(location.pathname) ? "" : "pages/") + "chat.html?ref=" + encodeURIComponent(id || ""); }
+
+  function sizesText() {
+    const pd = (Array.isArray(window.PD) && window.PD.length) ? window.PD : (_pdFallback || []);
+    const by = {};
+    pd.forEach(p => { if (p && p.cat && Array.isArray(p.sizes) && p.sizes.length) (by[p.cat] = by[p.cat] || new Set()); if (by[p.cat]) p.sizes.forEach(s2 => by[p.cat].add(s2)); });
+    const lines = Object.keys(by).map(k => `• **${CAT_AR[k] || k}**: ${[...by[k]].join(" · ")}`);
+    return lines.length ? lines.join("\n") : "• التيشرتات والهوديات من XS إلى XXL حسب الموديل";
+  }
+
+  // كل سؤال: كلمات (فصحى/دارجة/فرنسي/إنجليزي) → رد
+  const FAQ = [
+    { re: /(تتبع|تتبّع|وين وصل|وين راه|وين طلبي|حاله طلبي|حالة طلبي|طلبيتي|كوموند|commande|suivi|track|tracking|وصلت طلبي|متى يوصل طلبي)/, run: () => {
+        const mine = localOrders().slice(-4).reverse();
+        return {
+          text: "📦 اكتب لي **رقم الطلب** (يبدأ بـ A3M-) وأقولك وين وصل." + (mine.length ? "\n\nأو اختر من طلباتك على هذا الجهاز:" : ""),
+          buttons: mine.map(o => ({ label: "📦 " + o.id, run: () => respond(() => trackOrder(o.id)) })),
+        };
+      } },
+    { re: /(كيف استعمل الحاسبه|الحاسبه|تحسب|تقدر تحسب|calcul|calculator)/, run: () => ({ text: "🧮 اكتب لي الحساب بأي طريقة، مثلاً:\n\n• «3000 بخصم 15%»\n• «خصم 20% ثم 10% على 5000»\n• «كم نسبة 300 من 1200»\n• «صار 800 بعد خصم 20% كم كان»\n• «3 × 950 + 400»\n• «2x + 3 = 11» أو «x² - 5x + 6 = 0»" }) },
+    { re: /(مقاس|مقاسات|قياس|قياسات|المقاسات|تايل|taille|size|sizes|xl|xxl|لارج|ميديوم)/, run: () => ({ text: "📏 المقاسات المتوفرة:\n\n" + sizesText() + "\n\n💡 لو محتار بين مقاسين، خذ الأكبر، خاصة في الهودي." }) },
+    { re: /(خامه|خامة|نوع القماش|القماش|قطن|جوده|جودة|كواليتي|qualit|tissu|coton|material|fabric|يتغسل|الغسيل|لافاج|يروح اللون|يبهت)/, run: () => ({ text: "🧵 عن الجودة:\n\n• **التيشرت والهودي**: قطن، طباعة DTF أمام وخلف\n• **الكوب**: سيراميك 11 أونصة، طباعة حرارية\n• **الكاب**: طباعة أمامية\n\n🧼 للغسيل: اقلب القطعة على الوجه الداخلي واغسلها بماء بارد، وكوي على الوجه الداخلي فقط." }) },
+    { re: /(صيغه|صيغة|فورما|format|png|jpg|jpeg|svg|pdf|دقه|دقة|resolution|dpi|جوده الصوره|صورتي|ارفع صوره|رفع صوره|upload)/, run: () => ({ text: "🖼️ رفع الصور في المصمم:\n\n• الصيغ: **PNG، JPG، WEBP، SVG**\n• الأفضل PNG بخلفية شفافة\n• المصمم يفحص الدقة تلقائياً ويقولك لو الصورة ضعيفة للطباعة\n• الحجم: كل ما كانت الصورة أكبر، الطباعة أوضح", buttons: [{ label: "🎨 افتح المصمم", run: () => openStudio() }] }) },
+    { re: /(وقتاش|قداش من يوم|كم يوم|كم ياخذ|مده|مدة|متي يجهز|متى يجهز|délai|delai|combien de jours|how long|يستغرق)/, run: () => ({ text: "⏱️ المدة:\n\n• نأكد طلبك خلال **24 ساعة**\n• التوصيل **3 إلى 7 أيام** حسب الولاية\n• لو مستعجل، كلّمنا على واتساب ونشوف إذا نقدر نسرّعه 🙏" }) },
+    { re: /(الدفع|نخلص|كيفاش نخلص|كيف ادفع|طرق الدفع|paiement|payer|payment|cash|كاش|عند الاستلام|بريدي موب|ccp|cib|الذهبيه|edahabia)/, run: () => ({ text: "💳 الدفع:\n\n• **الدفع عند الاستلام** لكل الولايات ✅\n• أو **بطاقة CIB / الذهبية**\n\nتختار الطريقة في صفحة إتمام الطلب." }) },
+    { re: /(ارجاع|إرجاع|استرجاع|ترجيع|تبديل|retour|rembours|refund|return|exchange|عيب|فيها مشكل|غلط في الطلب)/, run: () => ({ text: "🔄 لو وصلك الطلب فيه عيب أو غلط في الطباعة، صوّره وكلّم الفريق بأسرع وقت ونشوف الحل معك.", buttons: [{ label: "💬 كلّم الفريق", run: () => { location.href = chatHref(""); } }] }) },
+    { re: /(كميه|كمية|بالجمله|بالجملة|جمله|جملة|قطع كثير|50 قطعه|100 قطعه|شركه|شركة|مؤسسه|مؤسسة|gros|quantit|bulk|wholesale|événement|evenement|زفاف|عرس)/, run: () => ({ text: "📦 الطلبات الكبيرة:\n\n• خصم **20%** تلقائي لما الطلب يفوق 5000 دج\n• للكميات الكبيرة (شركات، فرق، أعراس) كلّمنا على واتساب نعطيك عرض خاص 🤝" }) },
+  ];
+
+  function faqAnswer(text) {
+    const n = window.A3MBotDesigner ? window.A3MBotDesigner.norm(text) : normalizeAr(text);
+    const id = ORDER_RE.exec(text);
+    if (id) return trackOrder(id[0]);
+    for (const f of FAQ) if (f.re.test(n)) return f.run();
+    return null;
+  }
+
+  // يرسم رد البوت (مع أزرار اختيارية) ويرجع لما يخلص
+  function renderBotReply(reply) {
+    return new Promise((resolve) => {
+      const msgs = document.getElementById("a3m-msgs");
+      const w = document.createElement("div"); w.className = "a3m-msg bot"; w.appendChild(makeAvatar());
+      const bubble = document.createElement("div"); bubble.className = "a3m-bubble";
+      w.appendChild(bubble); msgs?.appendChild(w); scrollToBottom();
+      streamText(bubble, String(reply.text || ""), () => {
+        if (reply.buttons?.length) {
+          const ac = document.createElement("div"); ac.className = "a3m-btn-row";
+          reply.buttons.forEach(b => {
+            const btn = document.createElement("button"); btn.type = "button"; btn.className = "a3m-sug-btn"; btn.textContent = b.label;
+            btn.onclick = () => { if (state.isTyping) return; ac.querySelectorAll("button").forEach(x => x.disabled = true); btn.classList.add("on"); b.run(); };
+            ac.appendChild(btn);
+          });
+          bubble.appendChild(ac); scrollToBottom();
+        }
+        resolve(bubble);
+      });
+    });
+  }
+
+  // رد على ضغطة زر (بدون رسالة من الزبون)
+  async function respond(fn) {
+    if (state.isTyping) return;
+    state.isTyping = true; showTyping();
+    let r; try { r = await fn(); } catch (e) { console.warn("A3M Bot:", e); r = { text: "صار خطأ بسيط، جرّب مرة ثانية 🙏" }; }
+    removeTyping();
+    if (r) { state.history.push({ role: "assistant", content: r.text }); await renderBotReply(r); }
+    state.isTyping = false;
+  }
+
+  // ملخص يرسله البوت للسيرفر عشان الذكاء الاصطناعي يفهم وضع الزبون
+  function buildContext() {
+    const p = Profile.load();
+    const ctx = {
+      lang: p.preferredLang || "ar",
+      page: detectPage(),
+      likes: Object.keys(p.likes || {}),
+      topics: Topics.top(3),
+      visits: p.sessions, designs: p.designCount, carts: p.cartCount,
+      prices: priceRanges(),
+    };
+    const d = designerDesc();
+    if (d && d.open) {
+      ctx.designer = {
+        product: d.product, productName: d.productName, productColor: d.productColor, productColors: d.productColors,
+        face: d.face, faces: d.faces, background: d.background,
+        elements: d.elements.slice(0, 20).map(e => ({ id: e.id, kind: e.kind, label: e.label, text: e.text, color: e.color, shape: e.shape, selected: e.selected })),
+        fonts: d.fonts, shapes: d.shapes, products: d.products,
+        templates: d.templates.map(t => ({ id: t.id, name: t.name, topics: t.topics })),
+      };
+    }
+    return ctx;
+  }
+
+  // أسعار حقيقية من الكتالوج (products.json أو اللي عدّله المدير)
+  let _pdFallback = null;
+  function loadPdFallback() {
+    if (Array.isArray(window.PD) && window.PD.length) return;
+    const base = /\/pages\//.test(location.pathname) ? "../" : "";
+    fetch(base + "scripts/data/products.json").then(r => r.ok ? r.json() : null).then(d => { if (Array.isArray(d)) _pdFallback = d; }).catch(() => {});
+  }
+  function priceRanges() {
+    const out = {};
+    ((Array.isArray(window.PD) && window.PD.length) ? window.PD : (_pdFallback || [])).forEach(x => {
+      if (!x || x.hidden || !x.cat || !(x.price > 0)) return;
+      const r = out[x.cat] || (out[x.cat] = { min: x.price, max: x.price });
+      r.min = Math.min(r.min, x.price); r.max = Math.max(r.max, x.price);
+    });
+    return out;
+  }
+  const CAT_AR = { tshirt: "تيشرت", hoodie: "هودي", mug: "كوب", hat: "قبعة", bag: "حقيبة", paper: "طباعة ورق", laser: "نقش ليزر", stamps: "ختم", stamp: "ختم" };
+  function priceLines() {
+    const r = priceRanges(), keys = Object.keys(r);
+    if (!keys.length) return null;
+    return keys.map(k => `• **${CAT_AR[k] || k}** — ${r[k].min === r[k].max ? r[k].min : r[k].min + "–" + r[k].max} دج`).join("\n");
+  }
+
+  // ينفّذ أوامر المصمم اللي يرجعها الذكاء الاصطناعي: [ACTIONS:[…]]
+  function extractActions(reply) {
+    const m = String(reply || "").match(/\[ACTIONS:\s*(\[[\s\S]*?\])\s*\]/);
+    if (!m) return null;
+    try { const a = JSON.parse(m[1]); return Array.isArray(a) ? a : null; } catch { return null; }
+  }
 
   // ════════════════════════════════════════════════════════════
   // 🎯 BEHAVIORAL TRACKER — tracks what user does on the page
@@ -205,32 +513,21 @@
 
   function buildSystemPrompt() {
     const p = Profile.load();
-    const top = Profile.topInterests(3);
     const lang = p.preferredLang || "ar";
 
-    return `أنت A3M Bot، المساعد الذكي لـ A3M Print — أفضل مطبعة في الجزائر.
-شخصيتك: ذكي، ودود، مختصر، تستخدم إيموجي باعتدال 🤖
-
-🛍️ المنتجات: تيشرتات، هوديات، أكواب سيراميك (أبيض/أسود)، أكواب ستاربكس ورقية، قبعات (كاب/باكيت)، حقائب، بطاقات، ملصقات، ورق A3/A4/A5، نقش ليزر.
-🖨️ الطباعة: حرارية، تطريز، DTG، UV، ليزر، فينيل، سيلك سكرين، أوفست.
-💰 الأسعار: تيشرت 1200-2500دج، هودي 2800-4500دج، كوب 800-1500دج، قبعة 1000-2000دج. خصم 20% فوق 5000دج.
-🎁 كودات: A3M10(10%), STUDENT(15%), WELCOME(25%), VIP50(50%).
-🚚 التوصيل: 3-7 أيام لكل الجزائر، دفع عند الاستلام.
-
-📊 معلومات المستخدم الحالي:
-- الزيارات: ${p.sessions} مرة
-- الاهتمامات الرئيسية: ${top.join(", ") || "عامة"}
-- صمّم ${p.designCount} تصاميم
-- أضاف للسلة ${p.cartCount} مرة
-- وقت في الموقع: ${Math.round((p.timeOnPage || 0) / 60)} دقيقة
-
-قواعد:
-1. رد دائماً بلغة المستخدم (${lang === "ar" ? "عربي" : lang === "fr" ? "فرنسي" : "إنجليزي"})
-2. خصّص ردودك حسب اهتماماته السابقة
-3. اقترح المنتجات المناسبة لشخصيته (${Profile.isDesigner() ? "مصمم" : Profile.isBuyer() ? "مشتري" : "زائر جديد"})
-4. عند طلب تصميم، أضف دائماً: [GENERATE_DESIGN:{"type":"نوع","title":"TITLE","subtitle":"sub","color":"#hex","bg":"#hex","textColor":"#fff"}]
-5. لا تكرر الترحيب بعد أول مرة
-6. كن استباقياً: اقترح منتجات مرتبطة بالمحادثة`;
+    const prices = priceLines() || "اسأل الزبون يشوف الأسعار في صفحة المنتجات";
+    const ctx = buildContext();
+    return `أنت A3M Bot، مساعد متجر A3M Print للطباعة في الجزائر. ودود ومختصر، وإيموجي بقلة.
+المنتجات: تيشرتات، هوديات، أكواب، قبعات، حقائب، طباعة ورق، نقش ليزر، أختام.
+الأسعار الحالية (دج):
+${prices}
+خصم 20% تلقائي لما الطلب يفوق 5000 دج. أكواد الخصم تنكتب في صفحة الدفع، لا تخترع أكواد.
+التوصيل لكل الولايات، والدفع عند الاستلام متوفر.
+اهتمامات الزبون: ${Topics.top(3).join(", ") || "غير معروفة"}. اقترح تصاميم تناسبها.
+رد بلغة الزبون (${lang === "ar" ? "عربي" : lang === "fr" ? "فرنسي" : "إنجليزي"}).
+لو المصمم مفتوح وطلب الزبون تعديل، أضف في آخر ردك سطر: [ACTIONS:[{"op":"color","color":"#hex","target":{"kind":"text"}}]]
+العمليات: delete, color, text, replaceText, font, size(scale), move(to), rotate(deg), style(bold), addText, addShape, addSticker, bg, productColor, product(id), template(id), clear, undo.
+وضع الزبون الحالي (بيانات): ${JSON.stringify(ctx).slice(0, 5000)}`;
   }
 
   // ════════════════════════════════════════════════════════════
@@ -353,6 +650,15 @@
   // ════════════════════════════════════════════════════════════
 
   function buildPersonalizedSugs() {
+    if (designerOpen()) {
+      const fav = Topics.top(1)[0], m = fav && Topics.meta(fav);
+      return [
+        { label: "✏️ أضف نص", text: "ضيف نص «اكتب اسمك هنا»" },
+        { label: "🎨 لون المنتج أسود", text: "خلي المنتج أسود" },
+        { label: m ? m.emoji + " تصميم " + m.name.replace(/^ال/, "") : "💡 اقترح تصميم", text: m ? "غير التصميم إلى " + m.name : "اقترح لي تصميم" },
+        { label: "↩️ تراجع", text: "تراجع" },
+      ];
+    }
     const top = Profile.topInterests(3);
     const p   = Profile.load();
     const sugs = [];
@@ -383,7 +689,7 @@
     const pageSugs = PAGE_SUGS[page] || PAGE_SUGS.home;
     for (const s of pageSugs) {
       if (sugs.length >= 5) break;
-      if (!sugs.find(x => x.text === s.text)) sugs.push(s);
+      if (!sugs.find(x => x.text === s.text || x.label.slice(2) === s.label.slice(2))) sugs.push(s);
     }
 
     return sugs.slice(0, 5);
@@ -421,18 +727,18 @@
 
   function detectIntent(text) {
     const n = normalizeAr(text);
-    if (/(سعر|يكلف|كم|price|combien|tarif|ثمن|بش نعرف الثمن)/.test(n)) return "price";
-    if (/(صمم|تصميم|design|logo|شعار|اعمل لي|سويلي)/.test(n))          return "design";
-    if (/(اطلب|طلب|شري|buy|commander|order|سلة)/.test(n))              return "order";
-    if (/(مرحبا|سلام|اهلا|hello|bonjour|كيفاش)/.test(n))               return "greeting";
-    if (/(شكرا|merci|thanks|برشا|بارك الله)/.test(n))                   return "thanks";
-    if (/(مشكلة|problem|خطأ|error|ما يخدمش|bug)/.test(n))              return "issue";
-    if (/(منتج|تيشرت|هودي|كوب|قبعة|حقيبة|product)/.test(n))           return "product_info";
-    if (/(توصيل|تسليم|delivery|livraison|شحن)/.test(n))                 return "delivery";
-    if (/(خصم|discount|promo|كود|code|تخفيض)/.test(n))                  return "discount";
-    if (/(طباعة|print|dtg|uv|ليزر|حراري|تطريز)/.test(n))               return "printing";
-    if (/(هدية|gift|cadeau|عيد|مناسبة)/.test(n))                        return "gift";
-    if (/(تواصل|contact|واتساب|هاتف|phone)/.test(n))                    return "contact";
+    if (/(خصم|تخفيض|ريميز|remise|discount|promo|كود|code|كوبون|coupon|solde)/.test(n))  return "discount";
+    if (/(سعر|اسعار|الاسعار|يكلف|بكم|بقداش|قداش|شحال|سومه|سومة|ثمن|price|prix|combien|tarif|how much)/.test(n)) return "price";
+    if (/(صمم|تصميم|design|logo|شعار|اعمل لي|سويلي|ديرلي تصميم)/.test(n))         return "design";
+    if (/(اطلب|نطلب|طلب|شري|نشري|نشتري|buy|commander|order|سله|سلة|panier)/.test(n)) return "order";
+    if (/^(مرحبا|سلام|السلام|اهلا|هلا|صباح|مساء|واش راك|واش راكم|كيراك|لاباس|salut|bonjour|bonsoir|hello|hi|hey|cava|ça va|كيفاش)/.test(n)) return "greeting";
+    if (/(شكرا|شكرًا|يعطيك الصحه|يعطيك الصحة|صحيت|بارك الله|merci|thanks|thank you|برشا|مشكور)/.test(n)) return "thanks";
+    if (/(مشكلة|مشكله|مشكل|problem|probleme|خطا|خطأ|error|ما يخدمش|مايخدمش|ما يمشيش|bug)/.test(n))  return "issue";
+    if (/(توصيل|تسليم|ليفريزون|يوصل|توصلني|delivery|livraison|شحن|expedition)/.test(n)) return "delivery";
+    if (/(طباعه|طباعة|print|impression|dtg|dtf|uv|ليزر|حراري|تطريز|broderie)/.test(n)) return "printing";
+    if (/(هديه|هدية|gift|cadeau|عيد|مناسبه|مناسبة)/.test(n))                          return "gift";
+    if (/(تواصل|contact|واتساب|whatsapp|هاتف|نومرو|numero|رقمكم|phone|اتصل)/.test(n))   return "contact";
+    if (/(منتج|منتجات|تبيعو|تبيعون|عندكم|تيشرت|هودي|كوب|قبعه|قبعة|كاب|حقيبه|حقيبة|product|produit)/.test(n)) return "product_info";
     return "general";
   }
 
@@ -482,6 +788,7 @@
     return String(t || "").toLowerCase()
       .replace(/[ًٌٍَُِّْـ]/g, "").replace(/[أإآ]/g, "ا")
       .replace(/ة/g, "ه").replace(/ى/g, "ي")
+      .replace(/(\p{L})\1{2,}/gu, "$1")          // «شكراااا» → «شكرا»
       .replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
   }
 
@@ -568,71 +875,100 @@
     if (document.getElementById("a3m-bot-styles")) return;
     const s = document.createElement("style"); s.id = "a3m-bot-styles";
     s.textContent = `
-#a3m-bot-wrap{position:fixed;bottom:24px;right:24px;z-index:9999;font-family:'Cairo',sans-serif;direction:rtl;transition:right .2s,bottom .2s;}
-#a3m-bot-trigger{width:64px;height:64px;border-radius:50%;background:var(--accent,#2563eb);border:3px solid var(--gold,#c9a84c);cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 24px rgba(0,0,0,.45);animation:a3m-pulse 3s infinite;transition:transform .2s,box-shadow .25s;position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;}
-#a3m-bot-trigger:hover{transform:scale(1.1);animation:none}
-#a3m-bot-trigger>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;pointer-events:none;}
+#a3m-bot-wrap{--b-acc:var(--accent,#2563eb);--b-acc2:color-mix(in srgb,var(--accent,#2563eb) 72%,#000);--b-bg:var(--bg,#0b0f19);--b-bg2:var(--bg2,#111827);--b-bg3:var(--bg3,#1f2937);--b-bd:var(--border,#2a2f3a);--b-txt:var(--txt,#fff);--b-txt2:var(--txt2,#d1d5db);--b-txt3:var(--txt3,#9ca3af);position:fixed;bottom:24px;right:24px;z-index:9999;font-family:'Cairo',sans-serif;direction:rtl;transition:right .2s,bottom .2s;}
+#a3m-bot-wrap *{box-sizing:border-box}
+#a3m-bot-trigger{width:62px;height:62px;border-radius:22px;background:linear-gradient(145deg,var(--b-acc),var(--b-acc2));border:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px -6px color-mix(in srgb,var(--b-acc) 70%,transparent),0 2px 6px rgba(0,0,0,.25);transition:transform .25s cubic-bezier(.34,1.56,.64,1),border-radius .25s;position:relative;overflow:visible;user-select:none;-webkit-user-select:none;}
+#a3m-bot-trigger:hover{transform:translateY(-3px) scale(1.04)}
+#a3m-bot-trigger>img{width:44px;height:44px;object-fit:contain;display:block;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
 #a3m-bot-trigger .a3m-fb{font-size:1.8rem;pointer-events:none}
-#a3m-bot-badge{position:absolute;top:-4px;left:-4px;z-index:1;width:20px;height:20px;border-radius:50%;background:#ef4444;border:2px solid var(--bg,#0b0f19);font-size:11px;font-weight:700;color:#fff;display:flex;align-items:center;justify-content:center;}
-/* Drag hint ring */
-#a3m-bot-trigger.dragging{animation:none!important;cursor:grabbing!important;}
-#a3m-drag-hint{position:absolute;bottom:70px;right:0;background:rgba(201,168,76,.15);border:1px solid var(--gold,#c9a84c);color:var(--gold,#c9a84c);padding:5px 12px;border-radius:20px;font-size:11px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s;}
+#a3m-bot-trigger::after{content:'';position:absolute;bottom:3px;left:3px;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid var(--b-bg2)}
+#a3m-bot-wrap.is-open #a3m-bot-trigger{border-radius:50%;transform:rotate(-8deg) scale(.92)}
+#a3m-bot-badge{position:absolute;top:-6px;left:-6px;z-index:1;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#ef4444;border:2px solid var(--b-bg2);font-size:11px;font-weight:800;color:#fff;display:flex;align-items:center;justify-content:center;}
+#a3m-bot-trigger.dragging{cursor:grabbing!important;}
+#a3m-drag-hint{position:absolute;bottom:72px;right:0;background:var(--b-bg2);border:1px solid var(--b-bd);color:var(--b-txt2);padding:5px 12px;border-radius:20px;font-size:11px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s;}
 #a3m-bot-trigger:active + #a3m-drag-hint{opacity:1}
-#a3m-bot-tooltip{position:absolute;bottom:72px;right:0;background:var(--bg2,#111827);border:1px solid var(--gold,#c9a84c);color:var(--txt,#fff);padding:10px 16px;border-radius:14px 14px 0 14px;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.4);cursor:pointer;width:max-content;max-width:240px;text-align:right;line-height:1.5;display:none;animation:a3m-fadeIn .3s ease;}
-#a3m-bot-tooltip::after{content:'';position:absolute;bottom:-8px;right:18px;border:4px solid transparent;border-top-color:var(--gold,#c9a84c)}
-#a3m-bot-chat{position:absolute;bottom:76px;right:0;width:390px;background:var(--bg2,#111827);border:1px solid var(--border,#2a2f3a);border-radius:20px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.65);transform:scale(.88) translateY(24px);transform-origin:bottom right;opacity:0;pointer-events:none;max-height:640px;transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .25s;}
-#a3m-bot-chat.open{transform:scale(1) translateY(0);opacity:1;pointer-events:all}
-/* Smart recommendation strip */
-#a3m-reco-strip{display:none;padding:8px 12px;background:linear-gradient(135deg,rgba(37,99,235,.08),rgba(201,168,76,.05));border-bottom:1px solid var(--border,#2a2f3a);gap:6px;flex-wrap:wrap;}
+#a3m-bot-tooltip{position:absolute;bottom:74px;right:0;background:var(--b-bg2);border:1px solid var(--b-bd);color:var(--b-txt);padding:11px 16px;border-radius:16px 16px 4px 16px;font-size:13px;font-weight:600;box-shadow:0 12px 32px -8px rgba(0,0,0,.45);cursor:pointer;width:max-content;max-width:250px;text-align:right;line-height:1.55;display:none;animation:a3m-pop .35s cubic-bezier(.34,1.56,.64,1);}
+#a3m-bot-chat{position:absolute;bottom:78px;right:0;width:400px;height:min(640px,calc(100vh - 120px));background:var(--b-bg2);border:1px solid var(--b-bd);border-radius:24px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px -20px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.03);transform:scale(.9) translateY(20px);transform-origin:bottom right;opacity:0;pointer-events:none;transition:transform .32s cubic-bezier(.34,1.3,.64,1),opacity .2s}
+#a3m-bot-chat.open{transform:none;opacity:1;pointer-events:all}
+.a3m-chat-header{position:relative;display:flex;align-items:center;gap:12px;padding:16px 16px 18px;background:linear-gradient(135deg,var(--b-acc),var(--b-acc2));color:#fff;flex-shrink:0;overflow:hidden}
+.a3m-chat-header::before{content:'';position:absolute;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.08);top:-90px;left:-40px}
+.a3m-chat-header::after{content:'';position:absolute;width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.06);bottom:-50px;left:90px}
+.a3m-chat-avatar{position:relative;width:46px;height:46px;border-radius:16px;background:rgba(255,255,255,.18);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0;z-index:1}
+.a3m-chat-avatar img{width:36px;height:36px;object-fit:contain;display:block}
+.a3m-chat-avatar::after{content:'';position:absolute;bottom:-2px;left:-2px;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid var(--b-acc)}
+.a3m-chat-info{flex:1;min-width:0;z-index:1}.a3m-chat-name{font-size:16px;font-weight:800;color:#fff;letter-spacing:.2px}.a3m-chat-status{font-size:11.5px;color:rgba(255,255,255,.85);margin-top:1px}
+.a3m-mode-badge{display:none}
+.a3m-header-actions{display:flex;gap:4px;flex-shrink:0;z-index:1}
+.a3m-hbtn{width:34px;height:34px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);border:none;color:#fff;cursor:pointer;border-radius:11px;transition:background .2s,transform .2s;padding:0}.a3m-hbtn:hover{background:rgba(255,255,255,.26)}.a3m-hbtn:active{transform:scale(.92)}
+.a3m-hbtn svg,.a3m-send-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#a3m-reco-strip{display:none;padding:10px 14px;gap:6px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--b-bd);flex-shrink:0;align-items:center}
+#a3m-reco-strip::-webkit-scrollbar{display:none}
 #a3m-reco-strip.visible{display:flex;}
-.a3m-reco-chip{background:rgba(201,168,76,.12);border:1px solid rgba(201,168,76,.3);color:var(--gold,#c9a84c);padding:4px 10px;border-radius:20px;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap;transition:.15s;font-family:'Cairo',sans-serif;}
-.a3m-reco-chip:hover{background:rgba(201,168,76,.25);}
-.a3m-chat-header{display:flex;align-items:center;gap:10px;padding:13px 14px;background:var(--bg3,#1f2937);border-bottom:1px solid var(--border,#2a2f3a);flex-shrink:0;}
-.a3m-chat-avatar{width:42px;height:42px;border-radius:50%;overflow:hidden;border:2px solid var(--gold,#c9a84c);flex-shrink:0;background:var(--accent,#2563eb);display:flex;align-items:center;justify-content:center;font-size:1.3rem;}
-.a3m-chat-avatar img{width:100%;height:100%;object-fit:cover;display:block}
-.a3m-chat-info{flex:1;min-width:0}.a3m-chat-name{font-size:14px;font-weight:700;color:var(--txt,#fff)}.a3m-chat-status{font-size:11px;color:#22c55e;display:flex;align-items:center;gap:4px}.a3m-chat-status::before{content:'';width:7px;height:7px;background:#22c55e;border-radius:50%;animation:a3m-blink 2s infinite}
-.a3m-mode-badge{font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid var(--border,#2a2f3a);color:var(--txt3,#9ca3af);background:rgba(255,255,255,.05);white-space:nowrap}.a3m-mode-badge.live{color:#22c55e;border-color:rgba(34,197,94,.4)}
-.a3m-header-actions{display:flex;gap:3px;flex-shrink:0}
-.a3m-hbtn{background:none;border:none;color:var(--txt3,#9ca3af);font-size:15px;cursor:pointer;padding:5px 7px;border-radius:8px;transition:.2s;line-height:1}.a3m-hbtn:hover{background:rgba(255,255,255,.09);color:var(--txt,#fff)}
-.a3m-messages{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:240px;max-height:360px;scrollbar-width:thin;scrollbar-color:var(--border3,#4b5563) transparent;}
-.a3m-messages::-webkit-scrollbar{width:4px}.a3m-messages::-webkit-scrollbar-thumb{background:var(--border3,#4b5563);border-radius:2px}
-.a3m-msg{display:flex;gap:8px;align-items:flex-end;animation:a3m-fadeIn .28s ease}.a3m-msg.bot{flex-direction:row}.a3m-msg.user{flex-direction:row-reverse}
-.a3m-msg-avatar{width:30px;height:30px;border-radius:50%;overflow:hidden;border:2px solid var(--gold,#c9a84c);flex-shrink:0;background:var(--accent,#2563eb);display:flex;align-items:center;justify-content:center;font-size:1rem;}
-.a3m-msg-avatar img{width:100%;height:100%;object-fit:cover;display:block}
-.a3m-bubble{max-width:80%;padding:10px 14px;border-radius:18px;font-size:13px;line-height:1.65;color:var(--txt,#fff);white-space:pre-wrap;word-break:break-word}
-.a3m-msg.bot .a3m-bubble{background:var(--bg3,#1f2937);border:1px solid var(--border,#2a2f3a);border-bottom-right-radius:5px}.a3m-msg.user .a3m-bubble{background:var(--accent,#2563eb);border-bottom-left-radius:5px;color:#fff}
-.a3m-bubble strong{color:var(--gold,#c9a84c);font-weight:700}
-.a3m-cursor{display:inline-block;width:2px;height:14px;background:var(--gold,#c9a84c);margin-right:2px;animation:a3m-cur .65s infinite;vertical-align:middle}
+#a3m-reco-strip>span{font-size:11px;font-weight:700;color:var(--b-txt3);white-space:nowrap}
+.a3m-reco-chip{background:color-mix(in srgb,var(--b-acc) 12%,transparent);border:1px solid color-mix(in srgb,var(--b-acc) 30%,transparent);color:var(--b-acc);padding:5px 12px;border-radius:999px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;transition:.15s;font-family:inherit;}
+.a3m-reco-chip:hover{background:var(--b-acc);color:#fff}
+.a3m-messages{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:12px;min-height:0;background:radial-gradient(circle at 100% 0,color-mix(in srgb,var(--b-acc) 7%,transparent),transparent 45%),var(--b-bg);scrollbar-width:thin;scrollbar-color:var(--b-bd) transparent;}
+.a3m-messages::-webkit-scrollbar{width:5px}.a3m-messages::-webkit-scrollbar-thumb{background:var(--b-bd);border-radius:3px}
+.a3m-msg{display:flex;gap:8px;align-items:flex-end;animation:a3m-fadeIn .3s ease both}.a3m-msg.bot{flex-direction:row}.a3m-msg.user{flex-direction:row-reverse}
+.a3m-msg-avatar{width:28px;height:28px;border-radius:10px;background:linear-gradient(145deg,var(--b-acc),var(--b-acc2));display:flex;align-items:center;justify-content:center;font-size:.9rem;flex-shrink:0;overflow:hidden}
+.a3m-msg-avatar img{width:22px;height:22px;object-fit:contain;display:block}
+.a3m-bubble{max-width:82%;padding:11px 15px;border-radius:20px;font-size:13.5px;line-height:1.7;color:var(--b-txt);white-space:pre-wrap;word-break:break-word}
+.a3m-msg.bot .a3m-bubble{background:var(--b-bg2);border:1px solid var(--b-bd);border-bottom-right-radius:6px;box-shadow:0 2px 10px -4px rgba(0,0,0,.25)}
+.a3m-msg.user .a3m-bubble{background:linear-gradient(135deg,var(--b-acc),var(--b-acc2));border-bottom-left-radius:6px;color:#fff;box-shadow:0 6px 16px -8px var(--b-acc)}
+.a3m-msg.bot .a3m-bubble strong{color:var(--b-acc);font-weight:800}
+.a3m-msg.user .a3m-bubble strong{color:#fff}
+.a3m-cursor{display:inline-block;width:2px;height:14px;background:var(--b-acc);margin-right:2px;animation:a3m-cur .65s infinite;vertical-align:middle}
 @keyframes a3m-cur{0%,100%{opacity:1}50%{opacity:0}}
-.a3m-design-card{margin-top:10px;border:2px solid var(--gold,#c9a84c);border-radius:14px;overflow:hidden}
+.a3m-typing-dots{display:flex;gap:4px;padding:4px 2px}.a3m-typing-dots i{width:7px;height:7px;border-radius:50%;background:var(--b-acc);opacity:.5;animation:a3m-dot 1.1s infinite}.a3m-typing-dots i:nth-child(2){animation-delay:.15s}.a3m-typing-dots i:nth-child(3){animation-delay:.3s}
+.a3m-design-card{margin-top:10px;border:1px solid var(--b-bd);border-radius:16px;overflow:hidden}
 .a3m-design-canvas{padding:18px;min-height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px}
 .a3m-design-title{font-size:20px;font-weight:800;line-height:1.2}.a3m-design-sub{font-size:11px;opacity:.75}
-.a3m-design-actions{display:flex;gap:6px;padding:10px;background:var(--bg3,#1f2937)}
-.a3m-design-btn{flex:1;padding:7px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;border:none;font-family:'Cairo',sans-serif;transition:.2s}.a3m-design-btn.primary{background:var(--accent,#2563eb);color:#fff}.a3m-design-btn.gold{background:transparent;border:1.5px solid var(--gold,#c9a84c);color:var(--gold,#c9a84c)}
-.a3m-suggestions{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 4px;border-top:1px solid var(--border,#2a2f3a)}
-.a3m-sug-btn{background:var(--bg3,#1f2937);border:1px solid var(--border2,#3a4150);color:var(--txt2,#d1d5db);padding:5px 11px;border-radius:20px;font-size:11px;cursor:pointer;font-family:'Cairo',sans-serif;transition:.2s;white-space:nowrap}
-.a3m-sug-btn:hover{background:var(--accent,#2563eb);border-color:var(--accent,#2563eb);color:#fff}
-.a3m-input-area{display:flex;gap:8px;padding:10px 12px;background:var(--bg3,#1f2937);border-top:1px solid var(--border,#2a2f3a);flex-shrink:0;align-items:center}
-.a3m-input{flex:1;background:var(--bg4,#374151);border:1.5px solid var(--border2,#3a4150);color:var(--txt,#fff);padding:9px 14px;border-radius:22px;font-size:13px;font-family:'Cairo',sans-serif;outline:none;transition:.2s;direction:rtl}.a3m-input:focus{border-color:var(--accent,#2563eb)}.a3m-input:disabled{opacity:.5}
-.a3m-send-btn{width:38px;height:38px;background:var(--accent,#2563eb);border:none;border-radius:50%;color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:.2s}.a3m-send-btn:hover:not(:disabled){background:var(--gold,#c9a84c);transform:scale(1.08)}.a3m-send-btn:disabled{opacity:.4;cursor:not-allowed}
-#a3m-history-modal{position:absolute;inset:0;background:var(--bg2,#111827);border-radius:20px;display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:translateX(-18px);transition:.25s;z-index:10}
+.a3m-design-actions{display:flex;gap:6px;padding:10px;background:var(--b-bg3)}
+.a3m-design-btn{flex:1;padding:8px;border-radius:11px;font-size:12px;font-weight:700;cursor:pointer;border:none;font-family:inherit;transition:.2s}.a3m-design-btn.primary{background:var(--b-acc);color:#fff}.a3m-design-btn.gold{background:transparent;border:1.5px solid var(--b-acc);color:var(--b-acc)}
+.a3m-btn-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;white-space:normal}
+.a3m-btn-row .a3m-sug-btn{background:color-mix(in srgb,var(--b-acc) 10%,var(--b-bg2));border-color:color-mix(in srgb,var(--b-acc) 35%,transparent);color:var(--b-txt);font-weight:700}
+.a3m-btn-row .a3m-sug-btn:hover:not(:disabled){background:var(--b-acc);color:#fff}
+.a3m-btn-row .a3m-sug-btn.on{background:var(--b-acc);color:#fff}.a3m-btn-row .a3m-sug-btn:disabled:not(.on){opacity:.45;cursor:default}
+.a3m-welcome{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;white-space:normal}
+.a3m-wcard{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:right;padding:11px 12px;border-radius:16px;border:1px solid var(--b-bd);background:var(--b-bg);color:var(--b-txt);cursor:pointer;font-family:inherit;transition:border-color .2s,transform .2s}
+.a3m-wcard:hover{border-color:var(--b-acc);transform:translateY(-2px)}
+.a3m-wcard b{font-size:12.5px;font-weight:800}.a3m-wcard small{font-size:10.5px;color:var(--b-txt3);line-height:1.45}.a3m-wcard .ic{font-size:18px;line-height:1}
+.a3m-suggestions{display:flex;gap:6px;padding:10px 14px 4px;overflow-x:auto;scrollbar-width:none;flex-shrink:0;background:var(--b-bg2)}
+.a3m-suggestions:empty{display:none}
+.a3m-suggestions::-webkit-scrollbar{display:none}
+.a3m-sug-btn{background:var(--b-bg2);border:1px solid var(--b-bd);color:var(--b-txt2);padding:7px 13px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;transition:.18s;white-space:nowrap;flex-shrink:0}
+.a3m-sug-btn:hover{background:var(--b-acc);border-color:var(--b-acc);color:#fff}
+.a3m-input-area{display:flex;gap:8px;padding:10px 12px 12px;background:var(--b-bg2);flex-shrink:0;align-items:center}
+.a3m-input-box{flex:1;display:flex;align-items:center;gap:6px;background:var(--b-bg);border:1.5px solid var(--b-bd);border-radius:18px;padding:3px 4px 3px 6px;transition:border-color .2s,box-shadow .2s}
+.a3m-input-box:focus-within{border-color:var(--b-acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--b-acc) 15%,transparent)}
+.a3m-input{flex:1;min-width:0;background:transparent;border:none;color:var(--b-txt);padding:9px 10px;font-size:13.5px;font-family:inherit;outline:none;direction:rtl}.a3m-input::placeholder{color:var(--b-txt3)}.a3m-input:disabled{opacity:.5}
+.a3m-send-btn{width:38px;height:38px;background:linear-gradient(145deg,var(--b-acc),var(--b-acc2));border:none;border-radius:14px;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:transform .2s,opacity .2s}.a3m-send-btn:hover:not(:disabled){transform:scale(1.06)}.a3m-send-btn:disabled{opacity:.35;cursor:not-allowed}
+.a3m-send-btn svg{transform:scaleX(-1)}
+.a3m-foot{font-size:10px;color:var(--b-txt3);text-align:center;padding:0 12px 8px;background:var(--b-bg2)}
+#a3m-history-modal{position:absolute;inset:0;background:var(--b-bg2);display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:translateX(-18px);transition:.25s;z-index:10}
 #a3m-history-modal.open{opacity:1;pointer-events:all;transform:translateX(0)}
-.a3m-hist-header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border,#2a2f3a);background:var(--bg3,#1f2937);border-radius:20px 20px 0 0;flex-shrink:0}
-.a3m-hist-title{font-size:14px;font-weight:700;color:var(--txt,#fff)}
-#a3m-history-panel{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
-.a3m-hist-item{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg3,#1f2937);border:1px solid var(--border,#2a2f3a);border-radius:12px;transition:.2s}.a3m-hist-item:hover{border-color:var(--gold,#c9a84c)}
-.a3m-hist-info{flex:1;min-width:0}.a3m-hist-date{font-size:10px;color:var(--txt3,#9ca3af)}.a3m-hist-preview{font-size:12px;color:var(--txt2,#d1d5db);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a3m-hist-header{display:flex;align-items:center;justify-content:space-between;padding:16px;background:linear-gradient(135deg,var(--b-acc),var(--b-acc2));color:#fff;flex-shrink:0}
+.a3m-hist-title{font-size:15px;font-weight:800;color:#fff}
+#a3m-history-panel{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin;background:var(--b-bg)}
+.a3m-hist-item{display:flex;align-items:center;gap:10px;padding:11px 12px;background:var(--b-bg2);border:1px solid var(--b-bd);border-radius:14px;transition:.2s}.a3m-hist-item:hover{border-color:var(--b-acc)}
+.a3m-hist-info{flex:1;min-width:0}.a3m-hist-date{font-size:10px;color:var(--b-txt3)}.a3m-hist-preview{font-size:12px;color:var(--b-txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .a3m-hist-actions{display:flex;gap:5px;flex-shrink:0}
-.a3m-hist-restore{background:var(--accent,#2563eb);color:#fff;border:none;padding:4px 10px;border-radius:8px;font-size:11px;cursor:pointer;font-family:'Cairo',sans-serif;white-space:nowrap}
-.a3m-hist-delete{background:transparent;color:var(--txt3,#9ca3af);border:1px solid var(--border,#2a2f3a);padding:4px 8px;border-radius:8px;font-size:11px;cursor:pointer;transition:.2s}.a3m-hist-delete:hover{color:#ef4444;border-color:#ef4444}
-#a3m-design-context{position:fixed;bottom:100px;right:24px;z-index:9998;background:var(--bg2,#111827);border:1px solid var(--gold,#c9a84c);border-radius:12px;padding:8px 14px;font-size:12px;color:var(--txt2,#d1d5db);cursor:pointer;display:none;box-shadow:0 4px 16px rgba(0,0,0,.4)}
-#a3m-design-context span{color:var(--gold,#c9a84c);font-weight:700}
+.a3m-hist-restore{background:var(--b-acc);color:#fff;border:none;padding:5px 11px;border-radius:9px;font-size:11px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.a3m-hist-delete{background:transparent;color:var(--b-txt3);border:1px solid var(--b-bd);padding:5px 9px;border-radius:9px;font-size:11px;cursor:pointer;transition:.2s}.a3m-hist-delete:hover{color:#ef4444;border-color:#ef4444}
+#a3m-design-context{display:none!important}
+body.designer-open #a3m-bot-chat{height:min(560px,calc(100vh - 250px))}body.designer-open #a3m-bot-trigger{width:54px;height:54px;border-radius:18px}body.designer-open #a3m-bot-trigger>img{width:38px;height:38px}body.designer-open #a3m-bot-tooltip{display:none!important}
 @keyframes a3m-nudgeIn{from{opacity:0;transform:translateY(16px) scale(.9)}to{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes a3m-pulse{0%,100%{box-shadow:0 6px 24px rgba(0,0,0,.4),0 0 0 0 rgba(201,168,76,.5)}50%{box-shadow:0 6px 24px rgba(0,0,0,.4),0 0 0 12px rgba(201,168,76,0)}}
-@keyframes a3m-dot{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-5px);opacity:1}}
+@keyframes a3m-pop{from{opacity:0;transform:translateY(8px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes a3m-dot{0%,100%{transform:translateY(0);opacity:.4}50%{transform:translateY(-4px);opacity:1}}
 @keyframes a3m-fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-@keyframes a3m-blink{0%,100%{opacity:1}50%{opacity:.3}}
-@media(max-width:480px){#a3m-bot-chat{width:calc(100vw - 28px);right:-8px;max-height:540px}#a3m-bot-wrap{right:14px;bottom:14px}.a3m-messages{max-height:280px}}
+@media(max-width:560px){
+  #a3m-bot-wrap{right:14px;bottom:14px}
+  #a3m-bot-chat{position:fixed;inset:auto 0 0 0;width:100vw;height:min(88vh,100dvh);border-radius:24px 24px 0 0;transform:translateY(100%);transform-origin:bottom center}
+  #a3m-bot-chat.open{transform:none}
+  #a3m-bot-wrap.is-open #a3m-bot-trigger{opacity:0;pointer-events:none}
+  .a3m-bubble{max-width:88%}
+}
+@media(prefers-reduced-motion:reduce){#a3m-bot-wrap *{animation:none!important;transition:none!important}}
     `;
     document.head.appendChild(s);
   }
@@ -640,6 +976,13 @@
   // ════════════════════════════════════════════════════════════
   // BUILD HTML
   // ════════════════════════════════════════════════════════════
+
+  const ICONS = {
+    send:    '<svg viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>',
+    close:   '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    plus:    '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    history: '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>',
+  };
 
   function buildHTML() {
     if (document.getElementById("a3m-bot-wrap")) return;
@@ -656,7 +999,7 @@
         <div id="a3m-history-modal">
           <div class="a3m-hist-header">
             <span class="a3m-hist-title">📂 المحادثات المحفوظة</span>
-            <button class="a3m-hbtn" id="a3m-hist-close">✕</button>
+            <button class="a3m-hbtn" id="a3m-hist-close" aria-label="رجوع">${ICONS.close}</button>
           </div>
           <div id="a3m-history-panel"></div>
         </div>
@@ -666,13 +1009,13 @@
           </div>
           <div class="a3m-chat-info">
             <div class="a3m-chat-name">${BOT_NAME}</div>
-            <div class="a3m-chat-status">متصل</div>
+            <div class="a3m-chat-status">متصل الآن · يرد فوراً</div>
           </div>
           <span class="a3m-mode-badge ${isLive ? "live" : ""}">${modeLabel}</span>
           <div class="a3m-header-actions">
-            <button class="a3m-hbtn" id="a3m-hist-btn"  title="المحادثات المحفوظة">📂</button>
-            <button class="a3m-hbtn" id="a3m-clear-btn" title="محادثة جديدة">🗑</button>
-            <button class="a3m-hbtn" id="a3m-close-btn" title="إغلاق">✕</button>
+            <button class="a3m-hbtn" id="a3m-hist-btn"  title="المحادثات المحفوظة" aria-label="المحادثات المحفوظة">${ICONS.history}</button>
+            <button class="a3m-hbtn" id="a3m-clear-btn" title="محادثة جديدة" aria-label="محادثة جديدة">${ICONS.plus}</button>
+            <button class="a3m-hbtn" id="a3m-close-btn" title="إغلاق" aria-label="إغلاق">${ICONS.close}</button>
           </div>
         </div>
         <!-- Personalized recommendation strip -->
@@ -680,9 +1023,12 @@
         <div class="a3m-messages" id="a3m-msgs" role="log" aria-live="polite"></div>
         <div class="a3m-suggestions" id="a3m-sugs"></div>
         <div class="a3m-input-area">
-          <input class="a3m-input" id="a3m-input" placeholder="اكتب سؤالك هنا…" autocomplete="off" maxlength="600"/>
-          <button class="a3m-send-btn" id="a3m-send" type="button">➤</button>
+          <div class="a3m-input-box">
+            <input class="a3m-input" id="a3m-input" placeholder="اكتب رسالتك… مثلاً: خلي التيشرت أسود" autocomplete="off" maxlength="600" aria-label="رسالتك"/>
+            <button class="a3m-send-btn" id="a3m-send" type="button" aria-label="إرسال">${ICONS.send}</button>
+          </div>
         </div>
+        <div class="a3m-foot">A3M Bot يحسب، يقترح، ويعدّل تصميمك ✨</div>
       </div>
       <button id="a3m-bot-trigger" type="button" aria-label="فتح A3M Bot">
         <div id="a3m-bot-badge">1</div>
@@ -719,7 +1065,7 @@
   function _buildRecoStrip() {
     const strip = document.getElementById("a3m-reco-strip"); if (!strip) return;
     const top = Profile.topInterests(3);
-    if (!top.length) return;
+    if (!top.length && !Topics.top(1).length) return;
 
     const labels = {
       tshirt:  "👕 تيشرتات",   hoodie: "🧥 هوديات",
@@ -736,6 +1082,12 @@
     };
 
     strip.innerHTML = `<span style="font-size:10px;color:var(--txt3,#9ca3af);margin-left:4px">🎯 لك:</span>`;
+    Topics.top(2).forEach(k => {
+      const m = Topics.meta(k), chip = document.createElement("button");
+      chip.className = "a3m-reco-chip"; chip.textContent = m.emoji + " تصاميم " + m.name.replace(/^ال/, "");
+      chip.onclick = () => { if (!state.isOpen) toggleChat(); setTimeout(() => respond(() => recommend(k)), 300); };
+      strip.appendChild(chip);
+    });
     top.forEach(key => {
       if (!labels[key]) return;
       const chip = document.createElement("button");
@@ -809,6 +1161,7 @@
     const chat  = document.getElementById("a3m-bot-chat");
     const tt    = document.getElementById("a3m-bot-tooltip");
     const badge = document.getElementById("a3m-bot-badge");
+    document.getElementById("a3m-bot-wrap")?.classList.toggle("is-open", state.isOpen);
     if (state.isOpen) {
       chat?.classList.add("open");
       if (tt)    tt.style.display = "none";
@@ -834,22 +1187,39 @@
 
   function greetUser() {
     state.hasGreeted = true;
-    const p = Profile.load();
-    const top = Profile.topInterests(1)[0];
-    let greeting = "👋 أهلاً! أنا **A3M Bot** 🤖 مساعدك الذكي في A3M Print.\n\nكيف أساعدك اليوم؟";
+    const fav = Topics.top(1)[0];
+    let greeting = Profile.isNewVisitor()
+      ? "أهلاً بك في **A3M Print** 👋\nأنا A3M Bot، أساعدك تصمم وتحسب وتطلب. وش تحب نسوي؟"
+      : "أهلاً من جديد 👋\nوش نسوي اليوم؟";
+    if (fav) greeting += `\n\n${Topics.meta(fav).emoji} عندي تصاميم على ذوقك في ${Topics.meta(fav).name}.`;
+    if (designerOpen()) greeting = "🎨 **المصمم مفتوح**\nقل لي وش أغيّر، مثل «خلي النص أحمر» أو «احذف القلب» أو «غير التصميم إلى أنمي».";
 
-    if (Profile.isReturning() && top) {
-      const productNames = { tshirt:"التيشرتات", mug:"الأكواب", hoodie:"الهوديات", hat:"القبعات", bag:"الحقائب" };
-      const prod = productNames[top] || top;
-      greeting = `👋 أهلاً مجدداً! 🤖\n\nلاحظت اهتمامك بـ **${prod}** — هل تريد مساعدة فيها؟`;
-    } else if (Profile.isNewVisitor()) {
-      greeting = "👋 أهلاً ومرحباً بك في A3M Print! 🤖\n\nأنا هنا أساعدك تختار المنتج وتصمم وتطلب.\n\nبم يمكنني مساعدتك؟";
-    }
+    const cards = designerOpen() ? [
+      { ic: "✏️", t: "أضف نص", d: "اسمك أو أي عبارة", say: "ضيف نص «اكتب اسمك هنا»" },
+      { ic: "🎨", t: "لون المنتج", d: "خليه أسود", say: "خلي المنتج أسود" },
+      { ic: "💡", t: "اقترح تصميم", d: "على ذوقك", say: fav ? "غير التصميم إلى " + Topics.meta(fav).name : "اقترح لي تصميم" },
+      { ic: "↩️", t: "تراجع", d: "ألغِ آخر تعديل", say: "تراجع" },
+    ] : [
+      { ic: "🎨", t: "صمّم منتجك", d: "تيشرت، هودي، كوب…", run: () => openStudio() },
+      { ic: "💡", t: "اقترح لي", d: "تصاميم على ذوقك", say: "اقترح لي تصميم" },
+      { ic: "🧮", t: "احسب لي", d: "خصم، نسبة، معادلة", say: "كيف أستعمل الحاسبة؟" },
+      { ic: "📦", t: "تتبع طلبي", d: "برقم الطلب", say: "أبي أتتبع طلبي" },
+    ];
 
     setTimeout(() => {
-      appendMessage("bot", greeting);
+      const m = appendMessage("bot", greeting);
+      if (m) {
+        const g = document.createElement("div"); g.className = "a3m-welcome";
+        cards.forEach(c => {
+          const b = document.createElement("button"); b.type = "button"; b.className = "a3m-wcard";
+          b.innerHTML = `<span class="ic">${c.ic}</span><b>${escapeHTML(c.t)}</b><small>${escapeHTML(c.d)}</small>`;
+          b.onclick = () => { if (state.isTyping) return; c.run ? c.run() : sendText(c.say); };
+          g.appendChild(b);
+        });
+        m.bubble.appendChild(g);
+      }
       showSuggestions(null);
-    }, 320);
+    }, 250);
   }
 
   function showSuggestions(ctxKey) {
@@ -890,7 +1260,7 @@
     if (!msgs || document.getElementById("a3m-typing")) return;
     const w = document.createElement("div"); w.className = "a3m-msg bot"; w.id = "a3m-typing"; w.appendChild(makeAvatar());
     const b = document.createElement("div"); b.className = "a3m-bubble";
-    b.innerHTML = `<div style="display:flex;gap:5px;padding:3px 0"><span style="width:8px;height:8px;border-radius:50%;background:var(--txt3,#9ca3af);display:inline-block;animation:a3m-dot 1.2s infinite 0s"></span><span style="width:8px;height:8px;border-radius:50%;background:var(--txt3,#9ca3af);display:inline-block;animation:a3m-dot 1.2s infinite .2s"></span><span style="width:8px;height:8px;border-radius:50%;background:var(--txt3,#9ca3af);display:inline-block;animation:a3m-dot 1.2s infinite .4s"></span></div>`;
+    b.innerHTML = `<div class="a3m-typing-dots"><i></i><i></i><i></i></div>`;
     w.appendChild(b); msgs.appendChild(w); scrollToBottom();
   }
 
@@ -930,44 +1300,58 @@
     const intent = detectIntent(text);
     const intentToInterest = { product_info:"viewed_product", gift:"gift", printing:"printing", design:"designer", order:"buyer" };
     if (intentToInterest[intent]) Profile.addInterest(intentToInterest[intent], 2);
+    const learned = learnFromText(text);
 
     const sendBtn = document.getElementById("a3m-send"), input = document.getElementById("a3m-input");
     if (sendBtn) sendBtn.disabled = true;
     if (input)   input.disabled   = true;
     showTyping();
 
+    // 1) أدوات محلية: أوامر المصمم، الحساب، المفضلة، الاقتراحات (فورية ومجانية)
+    let local = null;
+    try { local = await localTools(text, learned); } catch (e) { console.warn("A3M local tools:", e); }
+
+    // 2) الذكاء الاصطناعي (لو مفعّل)
     let reply = "";
-    if      (settings.mode === "direct" && settings.apiKey && IS_DEV_HOST)  { try { reply = await callDirectAI(text); } catch (e) { console.warn("Direct AI:", e.message); } }
-    else if (settings.mode === "proxy"  && settings.proxyUrl){ try { reply = await callProxyAI(text);  } catch (e) { console.warn("Proxy AI:",  e.message); } }
-    else if (settings.mode === "auto") {
-      if (settings.apiKey && IS_DEV_HOST) try { reply = await callDirectAI(text); } catch {}
-      if (!reply && settings.proxyUrl) try { reply = await callProxyAI(text); } catch {}
+    if (!local) {
+      if      (settings.mode === "direct" && settings.apiKey && IS_DEV_HOST)  { try { reply = await callDirectAI(text); } catch (e) { console.warn("Direct AI:", e.message); } }
+      else if (settings.mode === "proxy"  && settings.proxyUrl){ try { reply = await callProxyAI(text);  } catch (e) { console.warn("Proxy AI:",  e.message); } }
+      else if (settings.mode === "auto") {
+        if (settings.apiKey && IS_DEV_HOST) try { reply = await callDirectAI(text); } catch {}
+        if (!reply && settings.proxyUrl) try { reply = await callProxyAI(text); } catch {}
+      }
     }
 
-    if (!reply) {
+    // 3) الردود المحلية (لو ما في ذكاء اصطناعي أو تعطّل)
+    let buttons = [];
+    if (local) { reply = local.text; buttons = local.buttons || []; }
+    else if (!reply) {
       const l = localSmartReply(text, intent);
-      reply = l.text;
+      reply = l.text; buttons = l.buttons || [];
       if (l.designSpec) reply += `\n[GENERATE_DESIGN:${JSON.stringify(l.designSpec)}]`;
+    } else {
+      // الذكاء الاصطناعي طلب تعديل التصميم
+      const acts = extractActions(reply);
+      if (acts && acts.length) {
+        const r = await runDesignerActions(acts);
+        reply = reply.replace(/\[ACTIONS:[\s\S]*?\]\s*\]/, "").trim();
+        if (r.text) reply = (reply ? reply + "\n\n" : "") + r.text;
+        buttons = r.buttons || [];
+      }
     }
 
-    const cleanReply = String(reply).replace(/\n?\[GENERATE_DESIGN:[\s\S]*?\]\s*$/, "").trim();
+    const cleanReply = String(reply).replace(/\n?\[GENERATE_DESIGN:[\s\S]*?\]\s*$/, "").replace(/\[ACTIONS:[\s\S]*?\]\s*\]/, "").trim();
     removeTyping();
-    state.history.push({ role: "assistant", content: reply });
-
-    const msgs  = document.getElementById("a3m-msgs");
-    const w     = document.createElement("div"); w.className = "a3m-msg bot"; w.appendChild(makeAvatar());
-    const bubble = document.createElement("div"); bubble.className = "a3m-bubble";
-    w.appendChild(bubble); msgs?.appendChild(w); scrollToBottom();
+    state.history.push({ role: "assistant", content: cleanReply });
 
     const ctxKey = detectCtxKey(cleanReply + " " + text);
-    streamText(bubble, cleanReply, () => {
-      const spec = parseAndApplyDesign(reply);
-      if (spec) bubble.appendChild(buildDesignCard(spec));
-      state.isTyping = false;
-      if (sendBtn) sendBtn.disabled = false;
-      if (input)   { input.disabled = false; setTimeout(() => input.focus(), 80); }
-      setTimeout(() => showSuggestions(ctxKey), 400);
-    });
+    const bubble = await renderBotReply({ text: cleanReply, buttons });
+    const spec = parseAndApplyDesign(reply);
+    if (spec) bubble.appendChild(buildDesignCard(spec));
+    state.isTyping = false;
+    if (sendBtn) sendBtn.disabled = false;
+    if (input)   { input.disabled = false; setTimeout(() => input.focus(), 80); }
+    if (!buttons.length) setTimeout(() => showSuggestions(ctxKey), 400);
   }
 
   // ════════════════════════════════════════════════════════════
@@ -979,7 +1363,7 @@
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-api-key": settings.apiKey, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-      body: JSON.stringify({ model: settings.model, system: buildSystemPrompt(), max_tokens: 1000, messages: [...state.history.slice(-14).filter(m => m.role !== "system"), { role: "user", content: userText }] }),
+      body: JSON.stringify({ model: settings.model, system: buildSystemPrompt(), max_tokens: 1000, messages: state.history.slice(-14).filter(m => m.role === "user" || m.role === "assistant") }),
       signal: ctrl.signal,
     }).finally(() => clearTimeout(t));
     if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e?.error?.message || `HTTP ${res.status}`); }
@@ -994,7 +1378,8 @@
     const res = await fetch(settings.proxyUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: settings.model, system: buildSystemPrompt(), max_tokens: 1000, messages: [...state.history.slice(-14).filter(m => m.role !== "system"), { role: "user", content: userText }] }),
+      // التعليمات تنكتب على السيرفر؛ نرسل بس المحادثة وملخص وضع الزبون
+      body: JSON.stringify({ messages: state.history.slice(-14).filter(m => m.role === "user" || m.role === "assistant"), context: buildContext() }),
       signal: ctrl.signal,
     }).finally(() => clearTimeout(t));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1106,12 +1491,22 @@
 
     // Mugs specific
     if (/(كوب|mug|starbucks|سيراميك)/i.test(n) && intent !== "design") {
-      return { text: "☕ أكوابنا:\n\n• **كوب سيراميك أبيض** — 330ml، طباعة حرارية\n• **كوب سيراميك أسود** — 330ml، أنيق\n• **كوب ستاربكس ورقي أبيض** — حجم وسط\n• **كوب ستاربكس ورقي أسود** — حجم وسط\n\n💰 السعر: **800–1500 دج** حسب الكمية\n✦ أفضل هدية مخصصة لأي مناسبة 🎁\n\nتريد كوب بتصميم خاص؟" };
+      const mr = priceRanges().mug, mp = mr ? `**${mr.min}–${mr.max} دج**` : "شوفه في صفحة المنتجات";
+      return { text: `☕ أكوابنا:\n\n• **كوب سيراميك أبيض** — 330ml، طباعة حرارية\n• **كوب سيراميك أسود** — 330ml، أنيق\n• **كوب ستاربكس ورقي أبيض** — حجم وسط\n• **كوب ستاربكس ورقي أسود** — حجم وسط\n\n💰 السعر: ${mp}\n✦ أفضل هدية مخصصة لأي مناسبة 🎁\n\nتريد كوب بتصميم خاص؟` };
     }
 
-    // Prices
+    // Discounts — ما ننشر الأكواد هنا
+    if (intent === "discount" || /(خصم|discount|promo|كود|code)/i.test(n)) {
+      return { text: "🎁 العروض:\n\n• خصم **20%** تلقائي لما طلبك يفوق 5000 دج\n• لو عندك كود خصم، اكتبه في صفحة الدفع ويتطبّق مباشرة 🛒\n• تابعنا على Instagram **@a3mprint** عشان توصلك العروض الجديدة أول بأول" };
+    }
+
+    // Prices — من الكتالوج الحقيقي
     if (intent === "price" || /(الاسعار|السعر|price|كم يكلف|combien|tarif)/i.test(n)) {
-      return { text: "💰 الأسعار التقريبية:\n\n| المنتج | السعر |\n• **تيشرت** — 1200–2500 دج\n• **هودي** — 2800–4500 دج\n• **كوب سيراميك** — 800–1500 دج\n• **كوب ستاربكس** — 600–1200 دج\n• **قبعة** — 1000–2000 دج\n• **حقيبة Tote** — 1500–3000 دج\n• **بطاقات (100ق)** — 2000–4000 دج\n• **طباعة A4** — 100–300 دج\n\n✦ خصم **20%** للطلبات فوق 5000 دج\n✦ خصم الكميات: فوق 50 قطعة 15% إضافي" };
+      const lines = priceLines();
+      const ask = [["tshirt", /(تيشرت|تيشيرت|تريكو|t-?shirt|maillot)/], ["hoodie", /(هودي|sweat|hoodie)/], ["mug", /(كوب|فنجان|tasse|mug)/], ["hat", /(قبعه|كاب|كاسكيت|casquette|cap)/], ["bag", /(حقيبه|شنطه|sac|bag)/], ["paper", /(ورق|بوستر|poster|papier)/], ["laser", /(ليزر|ميداليه|laser)/]].find(([, re]) => re.test(n));
+      const pr = ask && priceRanges()[ask[0]];
+      if (pr) return { text: `💰 سعر **${CAT_AR[ask[0]]}**: ${pr.min === pr.max ? pr.min : "من " + pr.min + " إلى " + pr.max} دج حسب الموديل\n\n✦ خصم **20%** تلقائي لما طلبك يفوق 5000 دج\n💡 تبي أحسب لك كمية؟ اكتب مثلاً «3 × ${pr.min}»`, buttons: [{ label: "🎨 صمّم " + CAT_AR[ask[0]], run: () => openDesignerAndWait(ask[0]) }] };
+      return { text: "💰 أسعارنا الحالية:\n\n" + (lines || "تلقاها في صفحة المنتجات 🛍️") + "\n\n✦ خصم **20%** تلقائي لما طلبك يفوق 5000 دج\n\n💡 تقدر تسألني أحسب لك، مثلاً: «3 تيشرتات بـ 950 بخصم 20%»" };
     }
 
     // Printing types
@@ -1122,11 +1517,6 @@
     // Delivery
     if (intent === "delivery" || /(توصيل|delivery|livraison|شحن)/i.test(n)) {
       return { text: "🚚 التوصيل:\n\n• جميع ولايات الجزائر الـ 58\n• **3–7 أيام** عمل\n• دفع عند الاستلام ✅\n• تأكيد الطلب خلال 24 ساعة\n• تتبع الشحنة عبر WhatsApp" };
-    }
-
-    // Discounts
-    if (intent === "discount" || /(خصم|discount|promo|كود|code)/i.test(n)) {
-      return { text: "🎁 كودات الخصم الحالية:\n\n• **A3M10** — خصم 10% على أي طلب\n• **STUDENT** — خصم 15% للطلاب\n• **WELCOME** — خصم 25% للمشتركين الجدد\n• **A3M20** — خصم 20%\n• **VIP50** — خصم 50% (VIP فقط)\n\nأدخل الكود في صفحة الدفع 🛒" };
     }
 
     // Contact
@@ -1167,8 +1557,10 @@
     };
 
     if (top && topRecs[top]) return { text: topRecs[top] };
+    const tTop = Topics.top(1)[0];
+    if (tTop) return recommend(tTop, "ما فهمت قصدك تماماً 🙏 بس عندي لك شي على ذوقك:");
 
-    return { text: "أقدر أساعدك في:\n• 🛍️ **المنتجات والأسعار**\n• 🎨 **التصميم**\n• 🖨️ **الطباعة**\n• 🚚 **التوصيل**\n• 🎁 **الهدايا المخصصة**\n\nما الذي يهمك؟ ✨" };
+    return { text: "أقدر أساعدك في:\n• 🛍️ **المنتجات والأسعار**\n• 🎨 **التصميم**: افتح المصمم وقل لي «احذف النص» أو «خلي التيشرت أسود»\n• 🧮 **الحساب**: «1500 بخصم 15%» أو «2x+3=11»\n• 💡 **اقتراحات على ذوقك**: قل لي وش تحب (أنمي، رياضة…)\n• 🚚 **التوصيل**\n\nما الذي يهمك؟ ✨" };
   }
 
   function pickColors(t) {
@@ -1206,6 +1598,7 @@
     ensureStyle();
     buildHTML();
     Tracker.start();
+    loadPdFallback(); setTimeout(loadPdFallback, 4000);
 
     window.A3MBot = {
       toggleChat, clearChat, sendMessage, sendText, openStudio, openHistory, closeHistory,
