@@ -139,6 +139,7 @@ function discountUsable(d) {
 // 2. placeOrder
 // ─────────────────────────────────────────────────────────────
 exports.placeOrder = onCall(CALL_OPTS, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "يلزم تسجيل جلسة آمنة لإرسال الطلب");
   const data = req.data || {};
   const c = data.customer || {};
 
@@ -174,6 +175,7 @@ exports.placeOrder = onCall(CALL_OPTS, async (req) => {
   const code = String(data.discountCode || "").trim().toUpperCase();
   const orderId = "A3M-" + crypto.randomBytes(9).toString("hex").toUpperCase(); // 72 بت عشوائية
   const orderRef = db.collection("orders").doc(orderId);
+  const privateRef = db.collection("orderPrivate").doc(orderId);
 
   const result = await db.runTransaction(async (tx) => {
     let pct = 0, codeUsed = "";
@@ -196,7 +198,6 @@ exports.placeOrder = onCall(CALL_OPTS, async (req) => {
       id: orderId,
       status: method === "chargily" ? "pending_payment" : "pending",
       createdAt: FieldValue.serverTimestamp(),
-      customer,
       payment: { method, status: "pending" },
       cart: lines.map((l) => ({
         id: l.id, name: l.name, qty: l.qty, price: l.unit,
@@ -205,9 +206,15 @@ exports.placeOrder = onCall(CALL_OPTS, async (req) => {
       })),
       pricing,
       statusHistory: [{ status: "pending", at: new Date().toISOString() }],
-      userId: req.auth?.uid || null,
+      userId: req.auth.uid,
+      priceReviewed: false,
       designFileUrl: "",
       source: "server",
+    });
+    tx.set(privateRef, {
+      uid: req.auth.uid,
+      customer,
+      createdAt: FieldValue.serverTimestamp(),
     });
     return pricing;
   });
@@ -243,13 +250,15 @@ exports.attachDesignFile = onCall(CALL_OPTS, async (req) => {
 // 4. getOrderStatus
 // ─────────────────────────────────────────────────────────────
 exports.getOrderStatus = onCall(CALL_OPTS, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "يلزم تسجيل الدخول لتتبع الطلب");
   const orderId = String(req.data?.orderId || "");
   if (!/^A3M-[A-Z0-9-]{6,40}$/.test(orderId)) bad("رقم طلب غير صالح");
   await rateLimit("status:" + clientIp(req), 60, 10 * 60 * 1000);
   const s = await db.collection("orders").doc(orderId).get();
   if (!s.exists) throw new HttpsError("not-found", "الطلب غير موجود");
-  const { status, paidAt } = s.data();
-  return { orderId, status, paidAt: paidAt?.toMillis?.() || null };
+  const order = s.data();
+  if (order.userId !== req.auth.uid) throw new HttpsError("permission-denied", "لا تملك صلاحية تتبع هذا الطلب");
+  return { orderId, status: order.status, paidAt: order.paidAt?.toMillis?.() || null };
 });
 
 // ─────────────────────────────────────────────────────────────
@@ -290,7 +299,7 @@ function aiSystemPrompt(prices, ctx) {
 ${prices || "- شوف صفحة المنتجات"}
 - خصم 20% تلقائي لما الطلب يفوق 5000 دج.
 - أكواد الخصم تنكتب في صفحة الدفع. لا تذكر ولا تخترع أي كود خصم.
-- التوصيل لكل الولايات (3 إلى 7 أيام)، والدفع عند الاستلام أو ببطاقة CIB / الذهبية.
+- التوصيل لكل الولايات (3 إلى 7 أيام)، والدفع عند الاستلام أو CCP / بريدي موب.
 - للتواصل: واتساب 0550901872.
 لا تخترع معلومات أو أسعار أو مواعيد غير المكتوبة هنا. لو ما تعرف، قل للزبون يتواصل عبر واتساب.
 
