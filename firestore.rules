@@ -308,22 +308,39 @@ service cloud.firestore {
       match /messages/{msgId} {
         allow get, list: if isOffice() || isOrderCustomer(orderId);
 
-        // الزبون: نص، أو ملف مرفوع لنفس الطلب (fileId = رقم الملف في orders/{id}/files)
-        allow create:
-          if isOffice()
-          || (request.resource.data.role == 'customer'
-              && isOrderCustomer(orderId)
-              && request.resource.data.keys().hasOnly(
-                   ['text','role','createdAt','read','fileId','fileType'])
-              && request.resource.data.text is string
-              && request.resource.data.text.size() <= 2000
-              && request.resource.data.createdAt == request.time
-              && request.resource.data.read == false
-              && (!('fileId' in request.resource.data)
-                  || (request.resource.data.fileId is string
-                      && request.resource.data.fileId.matches('^[A-Za-z0-9]{1,40}$')
-                      && exists(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId))
-                      && request.resource.data.get('fileType', '') in ['image', 'file'])));
+        // Office staff messages are tightly shaped and can only reference their own uploaded chat files.
+        allow create: if
+          (isOffice()
+            && request.resource.data.keys().hasOnly(['text','role','createdAt','read','fileId','fileType'])
+            && request.resource.data.keys().hasAll(['text','role','createdAt','read'])
+            && request.resource.data.role == 'admin'
+            && request.resource.data.text is string
+            && request.resource.data.text.size() <= 2000
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.read == true
+            && (!('fileId' in request.resource.data)
+                || (request.resource.data.fileId is string
+                    && request.resource.data.fileId.matches('^[A-Za-z0-9]{1,40}$')
+                    && exists(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId))
+                    && get(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId)).data.by == myEmail()
+                    && get(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId)).data.kind == 'chat'
+                    && request.resource.data.get('fileType', '') in ['image', 'file'])))
+          ||
+          (request.resource.data.role == 'customer'
+            && isOrderCustomer(orderId)
+            && request.resource.data.keys().hasOnly(
+                 ['text','role','createdAt','read','fileId','fileType'])
+            && request.resource.data.text is string
+            && request.resource.data.text.size() <= 2000
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.read == false
+            && (!('fileId' in request.resource.data)
+                || (request.resource.data.fileId is string
+                    && request.resource.data.fileId.matches('^[A-Za-z0-9]{1,40}$')
+                    && exists(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId))
+                    && get(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId)).data.by == 'customer'
+                    && get(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId)).data.kind == 'chat'
+                    && request.resource.data.get('fileType', '') in ['image', 'file'])));
 
         allow update, delete: if isAdmin();
       }
