@@ -4,6 +4,10 @@
 
 import { XP_RANKS } from "../utils/constants.js";
 import { safe, esc, safeUrl } from "../utils/helpers.js";
+import { auth, db } from "../services/firebase.js";
+import {
+  collection, getDocs, query, where, limit, doc, getDoc,
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 // ════════════════════════════════════════════════════════════
 // XP RANK
@@ -116,11 +120,9 @@ function renderUserDesigns() {
 // ORDERS LIST
 // ════════════════════════════════════════════════════════════
 
-function renderUserOrders() {
+async function renderUserOrders() {
   const el = document.getElementById('ordersList');
   if (!el) return;
-  let orders = [];
-  try { orders = JSON.parse(localStorage.getItem('a3m_orders') || '[]'); } catch (e) {}
   const lang = window.currentLang || 'ar';
   const L = {
     ar: { empty: 'ما عندك طلبات بعد', track: 'تتبع الطلب', order: 'طلب', st: { pending: 'جديد', confirmed: 'مؤكد', printing: 'في الطباعة', shipped: 'تم الشحن', delivered: 'تم التسليم', cancelled: 'ملغي' } },
@@ -128,18 +130,62 @@ function renderUserOrders() {
     fr: { empty: 'Aucune commande', track: 'Suivre', order: 'Commande', st: { pending: 'Nouvelle', confirmed: 'Confirmée', printing: 'Impression', shipped: 'Expédiée', delivered: 'Livrée', cancelled: 'Annulée' } },
   }[lang] || null;
   const tx = L || { empty: 'No orders yet', track: 'Track', order: 'Order', st: {} };
+  const loc = lang === 'ar' ? 'ar-DZ' : lang === 'fr' ? 'fr-FR' : 'en-GB';
+  const fbUser = auth.currentUser;
+  let orders = [];
+
+  if (fbUser) {
+    try {
+      // Account order history is loaded from Firestore, not only this browser's cache.
+      const snap = await getDocs(query(
+        collection(db, "orders"),
+        where("userId", "==", fbUser.uid),
+        limit(30)
+      ));
+      orders = await Promise.all(snap.docs.map(async (d) => {
+        const order = { ...d.data(), id: d.id };
+        try {
+          const privateSnap = await getDoc(doc(db, "orderPrivate", d.id));
+          if (privateSnap.exists()) {
+            const privateData = privateSnap.data();
+            order.customer = privateData.customer || {};
+            order.pricing = privateData.pricing || {};
+          }
+        } catch (e) {
+          console.warn("profile private order data:", d.id, e && e.code);
+        }
+        return order;
+      }));
+      orders.sort((a, b) => {
+        const at = a.createdAt?.toMillis?.() || new Date(a.createdAt || 0).getTime() || 0;
+        const bt = b.createdAt?.toMillis?.() || new Date(b.createdAt || 0).getTime() || 0;
+        return bt - at;
+      });
+    } catch (e) {
+      console.warn("profile order history:", e && e.code);
+    }
+  }
+
+  // Offline fallback is restricted to entries tied to the currently authenticated UID.
+  if (!orders.length && fbUser) {
+    try {
+      const cached = JSON.parse(localStorage.getItem('a3m_orders') || '[]');
+      orders = (Array.isArray(cached) ? cached : []).filter((o) => o && o.id && o.userId === fbUser.uid);
+    } catch (e) {}
+  }
 
   if (!orders.length) {
     el.innerHTML = `<div class="orders-empty">${esc(tx.empty)}</div>`;
     return;
   }
 
-  // أحدث الطلبات أولاً (checkout يضيف الطلب الجديد في آخر القائمة)
-  const loc = lang === 'ar' ? 'ar-DZ' : lang === 'fr' ? 'fr-FR' : 'en-GB';
-  el.innerHTML = orders.slice(-10).reverse().map(o => {
+  el.innerHTML = orders.slice(0, 10).map(o => {
     const cart   = Array.isArray(o.cart) ? o.cart : [];
     const status = tx.st[o.status] ? o.status : 'pending';
-    const date   = o.createdAt ? new Date(o.createdAt).toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' }) : (o.date || '');
+    const created = o.createdAt?.toDate ? o.createdAt.toDate() : (o.createdAt ? new Date(o.createdAt) : null);
+    const date = created && !Number.isNaN(created.getTime())
+      ? created.toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' })
+      : (o.date || '');
     const total  = o.pricing?.total ?? o.total ?? 0;
     const thumbs = cart.slice(0, 3).map(item => {
       const base = String(item.id || '').split('-')[0];
