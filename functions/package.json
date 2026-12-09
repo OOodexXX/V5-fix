@@ -4,9 +4,13 @@
   "scripts": {
     "serve": "firebase emulators:start --only functions",
     "deploy": "firebase deploy --only functions",
-    "logs": "firebase functions:log"
+    "logs": "firebase functions:log",
+    "check": "node --check index.js && node --check catalog.js && node --check migrate-order-private.js",
+    "migrate:orders-private": "node migrate-order-private.js"
   },
-  "engines": { "node": "20" },
+  "engines": {
+    "node": "20"
+  },
   "main": "index.js",
   "dependencies": {
     "axios": "^1.7.0",
