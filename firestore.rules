@@ -122,6 +122,17 @@ service cloud.firestore {
         && c.address is string && c.address.size() > 0 && c.address.size() <= 400
         && c.get('notes', '') is string && c.get('notes', '').size() <= 1000;
     }
+    function validManualCustomer(c) {
+      return c is map
+        && c.keys().hasOnly(['name', 'phone', 'wilaya', 'city', 'address', 'email', 'notes'])
+        && c.name is string && c.name.size() > 0 && c.name.size() <= 100
+        && c.get('phone', '') is string && c.get('phone', '').size() <= 20
+        && c.get('wilaya', '') is string && c.get('wilaya', '').size() <= 60
+        && c.get('city', '') is string && c.get('city', '').size() <= 80
+        && c.get('address', '') is string && c.get('address', '').size() <= 400
+        && c.get('email', '') is string && c.get('email', '').size() <= 120
+        && c.get('notes', '') is string && c.get('notes', '').size() <= 1000;
+    }
     function codePath(code) { return /databases/$(database)/documents/discountCodes/$(code); }
     // كود الخصم: موجود، مفعّل، نفس النسبة، وما انتهى (نفس usable في discounts.js)
     function validCode(code, pct) {
@@ -193,15 +204,27 @@ service cloud.firestore {
     match /orderPrivate/{orderId} {
       allow get: if isOffice() || isOrderCustomer(orderId);
       allow list: if isOffice();
-      // Checkout writes the public order + all private customer/pricing data atomically.
-      allow create: if isOrderCustomerAfter(orderId)
-        && request.resource.data.keys().hasOnly(['uid', 'customer', 'pricing', 'linePrices', 'createdAt'])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.createdAt == request.time
-        && validCustomer(request.resource.data.customer)
-        && validPricing(request.resource.data.pricing)
+      // Web checkout and staff-created manual orders both write a public/private pair atomically.
+      allow create: if request.resource.data.keys().hasOnly(['uid', 'customer', 'pricing', 'linePrices', 'createdAt'])
         && request.resource.data.linePrices is list
-        && request.resource.data.linePrices.size() == getAfter(orderPath(orderId)).data.cart.size();
+        && request.resource.data.linePrices.size() == getAfter(orderPath(orderId)).data.cart.size()
+        && request.resource.data.createdAt == request.time
+        && (
+          (isOrderCustomerAfter(orderId)
+            && request.resource.data.uid == request.auth.uid
+            && validCustomer(request.resource.data.customer)
+            && validPricing(request.resource.data.pricing))
+          ||
+          ((isAdmin() || role() == 'manager')
+            && getAfter(orderPath(orderId)).data.get('source', '') == 'manual'
+            && getAfter(orderPath(orderId)).data.get('createdBy', '') == myEmail()
+            && request.resource.data.uid == null
+            && validManualCustomer(request.resource.data.customer)
+            && request.resource.data.pricing is map
+            && request.resource.data.pricing.get('total', -1) is number
+            && request.resource.data.pricing.total >= 0
+            && request.resource.data.pricing.total <= 50000000)
+        );
       allow update, delete: if isAdmin();
     }
 
@@ -239,22 +262,19 @@ service cloud.firestore {
         && request.resource.data.filesExpected is int
         && request.resource.data.filesExpected >= 0 && request.resource.data.filesExpected <= 20;
 
-      // طلب يدوي من اللوحة (المالك والمدير بس): أي حالة، بس لازم source = manual ومين سواه
+      // Manual order: private customer/pricing fields are written to orderPrivate in the same batch.
       allow create: if (isAdmin() || role() == 'manager')
         && validOrderId(orderId)
         && request.resource.data.id == orderId
         && request.resource.data.source == 'manual'
         && request.resource.data.createdBy == myEmail()
+        && request.resource.data.userId == null
         && request.resource.data.keys().hasOnly(
-             ['id','status','createdAt','updatedAt','customer','payment','cart','pricing','statusHistory','userId',
+             ['id','status','createdAt','updatedAt','payment','cart','statusHistory','userId',
               'source','createdBy','adminNote','assignedTo','assignedAt','payments'])
         && request.resource.data.status in ['pending','pending_payment','confirmed','printing','ready','shipped','delivered','cancelled','returned']
-        && request.resource.data.customer.name is string
-        && request.resource.data.customer.name.size() > 0 && request.resource.data.customer.name.size() <= 100
         && request.resource.data.cart is list
-        && request.resource.data.cart.size() >= 1 && request.resource.data.cart.size() <= 60
-        && request.resource.data.pricing.total is number
-        && request.resource.data.pricing.total >= 0 && request.resource.data.pricing.total <= 50000000;
+        && request.resource.data.cart.size() >= 1 && request.resource.data.cart.size() <= 60;
 
       // التعديل حسب الرتبة، والحذف النهائي للمالك بس
       // assignedTo = إيميل العامل الماسك الطلب (الخدمة تعيّن أي أحد، المطبعة تمسكه لنفسها بس)
