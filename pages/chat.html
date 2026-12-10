@@ -161,9 +161,10 @@ if (!orderId) {
 } else {
   document.getElementById('hdrOrderId').textContent = orderId;
 
-  // الطلب (الحالة تتحدّث مباشرة)
-  onSnapshot(doc(db,'orders',orderId), snap => {
-    if (!snap.exists()) { window._noOrder(); return; }
+  // بطاقة التتبع (الحالة تتحدّث مباشرة). الطلب نفسه للفريق بس: البطاقة فيها الاسم والحالة
+  // والمجموع وطريقة الدفع. ما فيه بطاقة (طلب ما انتقل بعد): نسخة الجهاز لو موجودة
+  onSnapshot(doc(db,'orderTrack',orderId), snap => {
+    if (!snap.exists()) { window._renderOrderFromLocal(orderId); return; }
     window._renderOrder({ id:snap.id, ...snap.data() });
   }, err => {
     console.warn('order listener:', err.code);

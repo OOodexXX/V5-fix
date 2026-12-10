@@ -844,6 +844,8 @@ var CK_MSG = {
     srcFile: 'مشروع التصميم — {0}',
     yourFile: 'ملفك: {0}',
     loading: 'الصفحة لسا تتحمّل، انتظر ثانية وحاول من جديد.',
+    designMissing: '⚠️ ملفات الطباعة للتصميم «{0}» ناقصة على هذا الجهاز، فما أرسلنا الطلب. ارجع للمتجر واحذفه من السلة، ثم افتحه من «تصاميمي المحفوظة» في المصمم وأضفه للسلة من جديد.',
+    tooManyFiles: '⚠️ الطلب فيه أكثر من 20 ملف (ملفات طباعة التصاميم). قسّم التصاميم على طلبين.',
   },
   en: {
     fileBig: 'The file is over 5MB. Make it smaller or send it in the order chat afterwards.',
@@ -863,6 +865,8 @@ var CK_MSG = {
     srcFile: 'Design project — {0}',
     yourFile: 'Your file: {0}',
     loading: 'The page is still loading. Wait a second and try again.',
+    designMissing: '⚠️ The print files for the design “{0}” are missing on this device, so the order was not sent. Go back to the shop, remove it from the cart, then open it from “My saved designs” in the designer and add it to the cart again.',
+    tooManyFiles: '⚠️ This order has more than 20 files (design print files). Split the designs into two orders.',
   },
   fr: {
     fileBig: "Le fichier dépasse 5 Mo. Réduisez-le ou envoyez-le ensuite dans le chat de la commande.",
@@ -882,12 +886,15 @@ var CK_MSG = {
     srcFile: 'Projet de design — {0}',
     yourFile: 'Votre fichier : {0}',
     loading: 'La page se charge encore. Attendez une seconde et réessayez.',
+    designMissing: "⚠️ Les fichiers d'impression du design « {0} » manquent sur cet appareil, la commande n'a donc pas été envoyée. Retournez à la boutique, retirez-le du panier, puis ouvrez-le depuis « Mes designs enregistrés » dans l'éditeur et ajoutez-le de nouveau au panier.",
+    tooManyFiles: '⚠️ Cette commande contient plus de 20 fichiers (fichiers d’impression des designs). Répartissez les designs sur deux commandes.',
   }
 };
 function ckMsg(key) {
   var lang = document.documentElement.lang;
   var s = (CK_MSG[lang] || CK_MSG.ar)[key] || CK_MSG.ar[key] || key;
-  for (var i = 1; i < arguments.length; i++) s = s.replace('{' + (i - 1) + '}', arguments[i]);
+  // دالة بدل النص، عشان علامة $ في اسم التصميم ما تنقرأ كرمز استبدال
+  for (var i = 1; i < arguments.length; i++) { var v = String(arguments[i]); s = s.replace('{' + (i - 1) + '}', function() { return v; }); }
   return s;
 }
 
@@ -1176,31 +1183,38 @@ function orderCart(cart) {
   });
 }
 
-// الملفات اللي بنرفعها مع الطلب: ملف الزبون + ملفات الطباعة ومشروع كل تصميم من المصمم
+// الملفات اللي بنرفعها مع الطلب: ملف الزبون + ملفات الطباعة ومشروع كل تصميم من المصمم.
+// تصميم من المصمم ما ينطلب بدون ملفاته: لو ملف ناقص نوقف قبل ما ينحفظ الطلب ونقول للزبون
+// وش يسوي (قبل كان الملف الناقص ينشال بصمت ويوصل الطلب للمطبعة بدون ملف الطباعة).
+function designFilesError(msg) { return Object.assign(new Error(msg), { code: 'a3m/design-files' }); }
 async function collectFiles(cart) {
   var files = [];
   var MAX = (window.A3MOrderFiles && window.A3MOrderFiles.FILE_MAX) || 5 * 1024 * 1024;
   if (selectedFile) files.push({ label: ckMsg('yourFile', selectedFile.name), file: selectedFile, meta: { kind: 'design' } });
-  if (typeof window._readDesignFiles !== 'function') return files;
   var custom = cart.filter(function(i) { return i.isCustom; });
+  if (custom.length && typeof window._readDesignFiles !== 'function') throw designFilesError(ckMsg('loading'));
   for (var k = 0; k < custom.length; k++) {
     var it = custom[k], title = it.designName || it.name || 'design';
     var got = null;
     try { got = await window._readDesignFiles(it.id); } catch (e) { console.warn('design files:', e); }
-    if (!got) continue;
-    got.prints.forEach(function(p) {
-      if (!p.blob || p.blob.size > MAX) return;
+    var prints = ((got && got.prints) || []).filter(function(p) { return p.blob && p.blob.size && p.blob.size <= MAX; });
+    // كل وجه فيه تصميم (it.faces من المصمم) لازم يكون له ملف طباعة
+    var faces = Array.isArray(it.faces) ? it.faces.map(String) : [];
+    var faceMissing = faces.some(function(f) { return !prints.some(function(p) { return String(p.face) === f; }); });
+    if (!got || !got.source || !got.source.size || got.source.size > MAX || !prints.length || faceMissing)
+      throw designFilesError(ckMsg('designMissing', title));
+    prints.forEach(function(p) {
       files.push({
         label: ckMsg('printFile', title, p.face),
         file: p.blob,
         meta: { kind: 'print', item: it.id, face: p.face, dpi: p.dpi, name: 'A3M_' + p.face + '_' + p.dpi + 'dpi.png' },
       });
     });
-    if (got.source && got.source.size <= MAX) {
-      files.push({ label: ckMsg('srcFile', title), file: got.source, meta: { kind: 'source', item: it.id, name: 'design.a3m.json' } });
-    }
+    files.push({ label: ckMsg('srcFile', title), file: got.source, meta: { kind: 'source', item: it.id, name: 'design.a3m.json' } });
   }
-  return files.slice(0, 20);
+  // حد القواعد 20 ملف للطلب (filesExpected). نوقف بدل ما نشيل ملفات طباعة بصمت
+  if (files.length > 20) throw designFilesError(ckMsg('tooManyFiles'));
+  return files;
 }
 
 async function handlePlaceOrder() {
@@ -1300,7 +1314,8 @@ async function handlePlaceOrder() {
         return;
       }
     }
-    showFeedback('error', ckMsg('saveFail'));
+    // ملفات تصميم ناقصة: الطلب ما انرسل أصلاً، والرسالة تقول للزبون وش يسوي
+    showFeedback('error', e && e.code === 'a3m/design-files' ? e.message : ckMsg('saveFail'));
     return;
   }
 
@@ -1639,7 +1654,7 @@ document.addEventListener('DOMContentLoaded', function(){
 <!-- Firestore: يحفظ الطلب ويرفع ملفاته. الخطة المجانية ما فيها Storage، فالملفات تنحفظ داخل Firestore -->
 <script type="module">
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, doc, setDoc, serverTimestamp }
+import { getFirestore, doc, writeBatch, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { firebaseConfig as cfg, FUNCTIONS_REGION, SERVER_ORDERS }
@@ -1662,21 +1677,53 @@ if (SERVER_ORDERS) {
 }
 
 // ── حفظ الطلب (المسار العادي). firestore.rules تتحقق من الشكل والحساب وكود الخصم ──
+// الطلب (orders) للفريق بس، وفيه الاسم والولاية وملاحظات التصميم.
+// الهاتف والمدينة والعنوان في orderPrivate/{id} اللي يقرأه فريق المكتب بس.
+// رابط الطلب (chat.html) يفتح بطاقة التتبع orderTrack/{id}: نسخة صغيرة من الطلب
+// (نفس trackOf في scripts/admin/data.js، و validTrack في firestore.rules تقارنها بالطلب).
+// الثلاثة في دفعة وحدة: يا ينحفظون مع بعض يا ما ينحفظ شي.
+// (order.customer نفسه يبقى كامل: الإيميل ونسخة الجهاز وصفحة النجاح تحتاجه)
 window._saveOrderToFirestore = async function(order) {
   // ننتظر Firebase يرجّع جلسة الدخول (لو الزبون مسجّل، الطلب ينربط بحسابه)
   if (typeof auth.authStateReady === 'function') await auth.authStateReady().catch(function(){});
-  return setDoc(doc(db, 'orders', order.id), {
+  var uid = auth.currentUser ? auth.currentUser.uid : null;
+  var c = order.customer || {};
+  var batch = writeBatch(db);
+  batch.set(doc(db, 'orders', order.id), {
     id:            order.id,
     status:        'pending',
     createdAt:     serverTimestamp(),
-    customer:      order.customer,
+    customer:      { name: c.name, wilaya: c.wilaya || '', notes: c.notes || '' },
     payment:       order.payment,
     cart:          order.cart,
     pricing:       order.pricing,
     statusHistory: [{ status: 'pending', at: new Date().toISOString() }],
-    userId:        auth.currentUser ? auth.currentUser.uid : null,
+    userId:        uid,
     filesExpected: order.filesExpected || 0,
   });
+  batch.set(doc(db, 'orderPrivate', order.id), {
+    phone:     c.phone || '',
+    city:      c.city || '',
+    address:   c.address || '',
+    createdAt: serverTimestamp(),
+  });
+  batch.set(doc(db, 'orderTrack', order.id), {
+    id:        order.id,
+    status:    'pending',
+    createdAt: serverTimestamp(),
+    userId:    uid,
+    customer:  { name: c.name },
+    pricing:   { total: order.pricing.total },
+    payment:   { method: order.payment.method },
+    cart:      (order.cart || []).slice(0, 60).map(function(i) {
+      var t = { id: String(i.id == null ? '' : i.id).slice(0, 80) };
+      if (i.emoji) t.emoji = String(i.emoji).slice(0, 16);
+      return t;
+    }),
+  });
+  await batch.commit();
+  // نسخة الجهاز (a3m_orders) تعرف صاحب الطلب، فصفحة الحساب تعرض لكل حساب طلباته بس
+  order.userId = uid;
 };
 
 // ── ملفات التصميم من المصمم (IndexedDB "a3m-designer" على نفس الجهاز) ──

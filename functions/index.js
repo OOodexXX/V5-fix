@@ -27,6 +27,23 @@ setGlobalOptions({ region: "europe-west1", maxInstances: 10 });
 initializeApp();
 const db = getFirestore();
 
+// بطاقة التتبع orderTrack/{id}: اللي يشوفه الزبون برابط الطلب (الطلب نفسه للفريق بس، firestore.rules).
+// نفس trackOf في scripts/admin/data.js وصفحة الدفع (الدوال تتجاوز القواعد، بس الشكل لازم يبقى نفسه)
+const pick = (m, k, d) => (m && typeof m === "object" && k in m ? m[k] : d);
+function trackOf(o, status = o.status) {
+  return {
+    id: o.id,
+    status,
+    createdAt: pick(o, "createdAt", null),
+    userId: pick(o, "userId", null),
+    customer: { name: pick(o.customer, "name", "") },
+    pricing: { total: pick(o.pricing, "total", 0) },
+    payment: { method: pick(o.payment, "method", "") },
+    cart: (Array.isArray(o.cart) ? o.cart : []).slice(0, 60)
+      .map((i) => ({ id: String(i?.id ?? "").slice(0, 80), ...(i?.emoji ? { emoji: String(i.emoji).slice(0, 16) } : {}) })),
+  };
+}
+
 // فعّل App Check لاحقاً بوضع المتغير ENFORCE_APPCHECK=true بعد إعداده في الواجهة
 const ENFORCE_APPCHECK = process.env.ENFORCE_APPCHECK === "true";
 const CALL_OPTS = { cors: true, enforceAppCheck: ENFORCE_APPCHECK };
@@ -192,11 +209,14 @@ exports.placeOrder = onCall(CALL_OPTS, async (req) => {
     const total = afterBulk - codeDiscount;
     const pricing = { subtotal, bulkDiscount, codeDiscount, discountPct: pct, codeUsed, total, shipping: 0 };
 
-    tx.set(orderRef, {
+    // نفس شكل صفحة الدفع: الطلب ينقرأ برقمه، فالهاتف والمدينة والعنوان في orderPrivate (المكتب بس)
+    const { phone, city, address, ...publicCustomer } = customer;
+    tx.set(db.collection("orderPrivate").doc(orderId), { phone, city, address, createdAt: FieldValue.serverTimestamp() });
+    const full = {
       id: orderId,
       status: method === "chargily" ? "pending_payment" : "pending",
       createdAt: FieldValue.serverTimestamp(),
-      customer,
+      customer: publicCustomer,
       payment: { method, status: "pending" },
       cart: lines.map((l) => ({
         id: l.id, name: l.name, qty: l.qty, price: l.unit,
@@ -208,7 +228,9 @@ exports.placeOrder = onCall(CALL_OPTS, async (req) => {
       userId: req.auth?.uid || null,
       designFileUrl: "",
       source: "server",
-    });
+    };
+    tx.set(orderRef, full);
+    tx.set(db.collection("orderTrack").doc(orderId), trackOf(full));
     return pricing;
   });
 
@@ -290,7 +312,7 @@ function aiSystemPrompt(prices, ctx) {
 ${prices || "- شوف صفحة المنتجات"}
 - خصم 20% تلقائي لما الطلب يفوق 5000 دج.
 - أكواد الخصم تنكتب في صفحة الدفع. لا تذكر ولا تخترع أي كود خصم.
-- التوصيل لكل الولايات (3 إلى 7 أيام)، والدفع عند الاستلام أو ببطاقة CIB / الذهبية.
+- التوصيل لكل الولايات (3 إلى 7 أيام)، والدفع عند الاستلام أو بريدي موب / CCP. الدفع بالبطاقة مو متاح للحين.
 - للتواصل: واتساب 0550901872.
 لا تخترع معلومات أو أسعار أو مواعيد غير المكتوبة هنا. لو ما تعرف، قل للزبون يتواصل عبر واتساب.
 
@@ -459,19 +481,31 @@ exports.chargilyWebhook = onRequest({ secrets: ["CHARGILY_WEBHOOK_SECRET"] }, as
       if (!s.exists) return;
       const o = s.data();
       if (o.status !== "pending_payment") return; // يمنع إعادة التنفيذ وتغيير حالة طلب مدفوع
+      // الحدث لازم يخص جلسة الدفع اللي أنشأناها لهذا الطلب (createChargilyPayment)،
+      // مو أي جلسة ثانية مكتوب فيها نفس رقم الطلب
+      if (!o.chargilyCheckoutId || String(event.data?.id || "") !== String(o.chargilyCheckoutId)) {
+        console.warn(`Checkout id mismatch for ${orderId}`);
+        return;
+      }
 
+      // بطاقة التتبع (رابط الطلب) تتبع الحالة الجديدة
+      const track = (status) => tx.set(db.collection("orderTrack").doc(orderId), trackOf({ ...o, id: orderId }, status));
       if (event.type === "checkout.paid") {
         if (Number(event.data.amount) !== Number(o.pricing.total)) {
           console.error(`Amount mismatch for ${orderId}: ${event.data.amount} vs ${o.pricing.total}`);
           tx.update(ref, { status: "payment_review", reviewNote: "amount mismatch" });
+          track("payment_review");
           return;
         }
         tx.update(ref, { status: "paid", "payment.status": "paid", paidAt: FieldValue.serverTimestamp(),
           chargilyData: { checkoutId: event.data.id, amount: event.data.amount, paymentMethod: event.data.payment_method } });
+        track("paid");
       } else if (event.type === "checkout.failed") {
         tx.update(ref, { status: "payment_failed", failedAt: FieldValue.serverTimestamp() });
+        track("payment_failed");
       } else if (event.type === "checkout.expired") {
         tx.update(ref, { status: "payment_expired", expiredAt: FieldValue.serverTimestamp() });
+        track("payment_expired");
       }
     });
     return res.status(200).send("OK");

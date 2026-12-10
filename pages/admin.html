@@ -57,6 +57,7 @@
     <button type="button" data-view="graph" aria-pressed="false">🕸️ الخريطة</button>
     <button type="button" data-view="accounting" aria-pressed="false">📊 المحاسبة</button>
     <button type="button" data-view="talk" aria-pressed="false">💬 الدردشة <span class="nav-badge" id="talkBadge" hidden></span></button>
+    <button type="button" data-view="products" aria-pressed="false">🏷️ المنتجات</button>
     <button type="button" data-view="team" aria-pressed="false">🛡️ الفريق</button>
   </nav>
 
@@ -230,6 +231,12 @@
         </div>
       </section>
     </div>
+  </div>
+
+  <!-- ───── المنتجات والأسعار (المالك والمدير) ───── -->
+  <div class="view scroll" id="viewProducts" hidden>
+    <div class="pr-wrap" id="prodBody"></div>
+    <div class="pr-bar" id="prodBar" role="status" hidden></div>
   </div>
 
   <!-- ───── الفريق ───── -->

@@ -11,6 +11,7 @@ import {
 import {
   getFirestore, collection, doc, onSnapshot, updateDoc, addDoc, deleteDoc, setDoc,
   query, orderBy, limit, serverTimestamp, arrayUnion, arrayRemove, Timestamp, getDoc, getDocs, Bytes, writeBatch, increment,
+  runTransaction,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 // الخطة المجانية ما فيها Storage: ملفات الطلب داخل Firestore (services/order-files.js)
 import { uploadOrderFile, orderFileUrl, FILE_MAX as ORDER_FILE_MAX } from "../services/order-files.js";
@@ -55,25 +56,81 @@ export const currentEmail = () => auth.currentUser?.email || "";
 
 // ───── الطلبات ─────
 // نجيب آخر N طلب بس (بدل كل الطلبات من أول يوم)، وزر "تحميل المزيد" يزيد N.
-export function watchOrders(max, onData, onError) {
-  const q = query(collection(db, "orders"), orderBy("createdAt", "desc"), limit(max));
-  return onSnapshot(q, (snap) => {
-    const added = [];
+// هاتف الزبون ومدينته وعنوانه وإيميله في orderPrivate/{id} (المكتب بس يقرأها، firestore.rules).
+// contacts = true: نسمعها بنفس الترتيب والحد (تاريخها نفس تاريخ الطلب) وندمجها في order.customer،
+// فباقي اللوحة تقرأ o.customer.phone مثل قبل. الطلب القديم اللي ما انتقل بعد: بياناته لسه داخله.
+const CONTACT_KEYS = ["phone", "city", "address", "email"];
+function withContact(o, p) {
+  if (!p) return o;
+  const extra = {};
+  for (const k of CONTACT_KEYS) if (typeof p[k] === "string" && p[k]) extra[k] = p[k];
+  return { ...o, customer: { ...(o.customer || {}), ...extra } };
+}
+export function watchOrders(max, onData, onError, { contacts = false } = {}) {
+  let orders = null, pending = false, added = [];
+  const priv = new Map();
+  let privReady = !contacts;   // أول عرض ينتظر البيانات الخاصة، عشان القائمة ما ترمش بدون أرقام
+  const emit = () => {
+    if (!orders || !privReady) return;
+    const fresh = added; added = [];
+    onData(orders.map((o) => withContact(o, priv.get(o.id))), fresh, pending);
+  };
+  const unsubs = [onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc"), limit(max)), (snap) => {
     snap.docChanges().forEach((ch) => { if (ch.type === "added") added.push(ch.doc.id); });
-    onData(snap.docs.map((d) => ({ ...d.data(), id: d.id })), added, snap.metadata.hasPendingWrites);
-  }, onError);
+    orders = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+    pending = snap.metadata.hasPendingWrites;
+    emit();
+  }, onError)];
+  if (contacts) {
+    unsubs.push(onSnapshot(query(collection(db, "orderPrivate"), orderBy("createdAt", "desc"), limit(max)), (snap) => {
+      priv.clear();
+      snap.docs.forEach((d) => priv.set(d.id, d.data()));
+      privReady = true;
+      emit();
+    }, (err) => {
+      // القواعد ما انتشرت بعد، أو ما فيه صلاحية: الطلبات تشتغل بدون الأرقام
+      console.warn("order contacts:", err?.code || err);
+      privReady = true;
+      emit();
+    }));
+  }
+  return () => unsubs.forEach((u) => u());
+}
+
+// ───── بطاقة التتبع: orderTrack/{id} ─────
+// رابط الطلب (chat.html) وصفحة حساب الزبون يقرؤون هذي بس. الطلب نفسه للفريق بس (firestore.rules)،
+// لأن فيه ملاحظة الأدمن وإيميلات الفريق والدفعات. البطاقة نسخة من الطلب بنفس القيم اللي تتحقق
+// منها validTrack في firestore.rules بالحرف (الحقل الناقص = نفس القيمة الافتراضية هناك)، وإلا
+// القواعد ترفض الكتابة كلها. نفس الشكل في صفحة الدفع و أداة نقل الطلبات القديمة (فرع hardening).
+const pick = (m, k, d) => (m && typeof m === "object" && k in m ? m[k] : d);
+const thumbOf = (i) => ({ id: String(i?.id ?? "").slice(0, 80), ...(i?.emoji ? { emoji: String(i.emoji).slice(0, 16) } : {}) });
+export function trackOf(o, status = o.status) {
+  return {
+    id: o.id,
+    status,
+    createdAt: pick(o, "createdAt", null),
+    userId: pick(o, "userId", null),
+    customer: { name: pick(o.customer, "name", "") },
+    pricing: { total: pick(o.pricing, "total", 0) },
+    payment: { method: pick(o.payment, "method", "") },
+    cart: (Array.isArray(o.cart) ? o.cart : []).slice(0, 60).map(thumbOf),
+  };
 }
 
 const historyEntry = (status, note) => ({
   status, note: note || "", by: currentEmail(), at: Timestamp.now(),
 });
 
-export function setOrderStatus(orderId, status, note) {
-  return updateDoc(doc(db, "orders", orderId), {
+/** order = الطلب كامل (من القائمة): البطاقة تنكتب منه مع الحالة الجديدة، وتنسوّى لو ناقصة */
+export function setOrderStatus(order, status, note) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, "orders", order.id), {
     status,
     updatedAt: serverTimestamp(),
     statusHistory: arrayUnion(historyEntry(status, note)),
   });
+  batch.set(doc(db, "orderTrack", order.id), trackOf(order, status));
+  return batch.commit();
 }
 
 export function setOrderNote(orderId, adminNote) {
@@ -120,7 +177,12 @@ export async function deleteOrderForever(orderId) {
   const msgs = await getDocs(collection(db, "orders", orderId, "messages"));
   msgs.docs.forEach((d) => refs.push(d.ref));
   await deleteRefs(refs);
-  await deleteDoc(doc(db, "orders", orderId));
+  // الطلب وهاتف الزبون وعنوانه (orderPrivate) وبطاقة التتبع مع بعض
+  const last = writeBatch(db);
+  last.delete(doc(db, "orderPrivate", orderId));
+  last.delete(doc(db, "orderTrack", orderId));
+  last.delete(doc(db, "orders", orderId));
+  await last.commit();
 }
 
 export const markOrderRead = (orderId) =>
@@ -145,8 +207,9 @@ export function watchOrderFiles(orderId, onData, onError) {
   return onSnapshot(q, (snap) => onData(snap.docs.map((d) => ({ ...d.data(), id: d.id }))), onError);
 }
 
+// by = "staff" مو إيميلك: الزبون يقرأ وصف الملف برابط الطلب (firestore.rules)
 export async function sendFile(orderId, file, onProgress) {
-  const f = await uploadOrderFile(orderId, file, { kind: "chat", by: currentEmail().toLowerCase() }, onProgress);
+  const f = await uploadOrderFile(orderId, file, { kind: "chat", by: "staff" }, onProgress);
   await addDoc(collection(db, "orders", orderId, "messages"), {
     text: f.name, fileId: f.id,
     fileType: /^image\/(png|jpeg|webp|gif)$/.test(f.type) ? "image" : "file",
@@ -319,8 +382,18 @@ export async function createManualOrder(order, { at = null, assignToMe = false, 
   const when = at ? Timestamp.fromDate(at) : serverTimestamp();
   const history = [{ status: order.status, note: tr("طلب يدوي"), by, at: at ? Timestamp.fromDate(at) : Timestamp.now() }];
   if (assignToMe) history.push({ status: "assigned", note: by, by, at: Timestamp.now() });
-  await setDoc(doc(db, "orders", order.id), {
+  // الهاتف والمدينة والعنوان والإيميل في orderPrivate (المكتب بس يقرأها، firestore.rules): نفس
+  // الدفعة ونفس التاريخ. الطلب نفسه يبقى فيه الاسم والولاية والملاحظات بس.
+  const { phone = "", city = "", address = "", email = "", ...customer } = order.customer || {};
+  const batch = writeBatch(db);
+  batch.set(doc(db, "orderPrivate", order.id), {
+    phone: String(phone), city: String(city), address: String(address),
+    ...(email ? { email: String(email) } : {}),
+    createdAt: when,
+  });
+  const full = {
     ...order,
+    customer,
     source: "manual", createdBy: by, userId: null,
     createdAt: when, updatedAt: serverTimestamp(),
     statusHistory: history,
@@ -330,7 +403,11 @@ export async function createManualOrder(order, { at = null, assignToMe = false, 
       id: Date.now().toString(36), amount: Math.round(Number(paidNow) * 100) / 100, method: order.payment?.method || "",
       note: tr("عند الطلب"), at: at ? Timestamp.fromDate(at) : Timestamp.now(), by,
     }] : [],
-  });
+  };
+  batch.set(doc(db, "orders", order.id), full);
+  // بطاقة التتبع: لو أرسلت للزبون رابط طلبه يشوف حالته
+  batch.set(doc(db, "orderTrack", order.id), trackOf(full));
+  await batch.commit();
   return order.id;
 }
 
@@ -513,4 +590,60 @@ export async function deleteProof(orderId, pid) {
   parts.docs.forEach((d) => batch.delete(d.ref));
   batch.delete(doc(db, "orders", orderId, "proofs", pid));
   await batch.commit();
+}
+
+// ───── الكتالوج: المنتجات والأسعار (قسم 🏷️ المنتجات) ─────
+// catalog/main فيه كل شي، و catalogHistory/v{رقم} نسخة من كل حفظ.
+// الحفظ في معاملة (transaction): لو أحد حفظ نسخة أحدث من اللي بدأت منها، ما نكتب شي.
+const catalogRef = () => doc(db, "catalog", "main");
+
+export async function getCatalog() {
+  const s = await getDoc(catalogRef());
+  return s.exists() ? s.data() : null;
+}
+export const watchCatalog = (onData, onError) =>
+  onSnapshot(catalogRef(), (s) => onData(s.exists() ? s.data() : null), onError);
+
+/** يحفظ نسخة جديدة. baseVersion = النسخة اللي بدأ منها التعديل (0 = من ملفات الموقع) */
+export async function saveCatalog(baseVersion, { products, papers, basePrices }, note = "") {
+  const email = currentEmail().toLowerCase();
+  return runTransaction(db, async (tx) => {
+    const cur = await tx.get(catalogRef());
+    const curVersion = cur.exists() ? Number(cur.get("version")) || 0 : 0;
+    if (curVersion !== baseVersion) {
+      const err = new Error("catalog changed");
+      err.code = "a3m/conflict";
+      err.by = cur.get("updatedBy") || "";
+      err.version = curVersion;
+      throw err;
+    }
+    const version = curVersion + 1;
+    const payload = { version, products, papers, basePrices, updatedAt: serverTimestamp(), updatedBy: email, note: String(note || "").slice(0, 300) };
+    tx.set(catalogRef(), payload);
+    tx.set(doc(db, "catalogHistory", "v" + version), payload);
+    return version;
+  });
+}
+
+export async function listCatalogHistory(max = 60) {
+  const s = await getDocs(query(collection(db, "catalogHistory"), orderBy("version", "desc"), limit(max)));
+  return s.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+/** صورة منتج مرفوعة: نص data:image/… (أقل من 1MB) في catalogImages */
+export async function uploadCatalogImage(dataUrl, name = "") {
+  const type = /^data:(image\/(?:webp|jpeg|png));/.exec(dataUrl)?.[1] || "";
+  const ref = await addDoc(collection(db, "catalogImages"), {
+    data: dataUrl, type, name: String(name).slice(0, 120), by: currentEmail().toLowerCase(), at: serverTimestamp(),
+  });
+  return ref.id;
+}
+const imgCache = new Map();
+export function catalogImage(id) {
+  if (!imgCache.has(id)) {
+    imgCache.set(id, getDoc(doc(db, "catalogImages", id))
+      .then((s) => (s.exists() ? s.get("data") : ""))
+      .catch(() => { imgCache.delete(id); return ""; }));
+  }
+  return imgCache.get(id);
 }

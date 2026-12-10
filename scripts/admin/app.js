@@ -34,6 +34,7 @@ initDialogs();
 $("keysBtn").before(...prefButtons());
 $("loginForm").append(loginPrefs());
 import { initDesign, show as showDesign } from "./design.js";
+import { initProducts, show as showProducts } from "./products.js";
 
 const DONE_STATUSES = ["delivered", "cancelled", "returned"];
 const FILTERS = [
@@ -139,6 +140,7 @@ function start() {
 
 function listenOrders() {
   if (unsubOrders) unsubOrders();
+  // الهاتف والعنوان (orderPrivate) للرتب اللي تشوفها بس: القواعد ترفضها للمطبعة والمصمم
   unsubOrders = data.watchOrders(state.pageSize, (orders) => {
     const fresh = [];
     if (knownIds) {
@@ -168,7 +170,7 @@ function listenOrders() {
   }, (err) => {
     console.error("orders:", err);
     clear($("orders"), h("div", { class: "empty error" }, tr("❌ ما قدرت أحمّل الطلبات"), h("br"), errMsg(err)));
-  });
+  }, { contacts: can.seeContact() });
 }
 
 function refreshAll() {
@@ -189,6 +191,7 @@ const VIEWS = {
   team:       { el: "viewTeam",       init: initTeam,       show: renderTeam },
   talk:       { el: "viewTalk",       init: initTalk,       show: showTalk,         layout: "talkLayout" },
   design:     { el: "viewDesign",     init: initDesign,     show: showDesign },
+  products:   { el: "viewProducts",   init: initProducts,   show: showProducts },
 };
 
 function setView(v) {

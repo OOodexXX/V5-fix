@@ -11,7 +11,12 @@ rules_version = '2';
 //   designer    = مصمم: قسم التصميم بس (حقل design في الطلب + البروفات)
 // العامل لازم يكون مأكد إيميله (email_verified)، عشان ما أحد يسجّل بإيميل غيره.
 // ⚠️ Firestore ما يقدر يخفي حقول معيّنة من نفس المستند، فالمطبعة تقدر تقرأ الطلب كامل
-//    من ناحية تقنية، واللوحة هي اللي تخفي عنها الهاتف والأسعار.
+//    من ناحية تقنية، واللوحة هي اللي تخفي عنها الأسعار.
+//    هاتف الزبون ومدينته وعنوانه وإيميله مو في الطلب أصلاً: في orderPrivate/{id}، واللي
+//    يقرأه المكتب بس (المالك والمدير وخدمة العملاء).
+//    الطلب نفسه (orders/{id}) للفريق بس: فيه ملاحظة الأدمن وإيميلات الفريق والدفعات.
+//    رابط الطلب (chat.html?ref=) يفتح بطاقة التتبع orderTrack/{id} بس: الاسم والحالة والمجموع
+//    وطريقة الدفع وصور المنتجات، نسخة من الطلب نفسه (validTrack تحت).
 //
 // الخطة المجانية (Spark): ما فيه Cloud Functions ولا Storage، فالزبون ينشئ الطلب من
 // المتصفح، وهذي القواعد هي الحماية:
@@ -65,8 +70,11 @@ service cloud.firestore {
     function validPayEntry(p) {
       return p is map
         && p.keys().hasOnly(['id', 'amount', 'method', 'note', 'at', 'by'])
+        && p.id is string && p.id.size() > 0 && p.id.size() <= 40
         && p.amount is number && p.amount > 0 && p.amount <= 50000000
+        && p.get('method', '') is string && p.get('method', '').size() <= 30
         && p.get('note', '') is string && p.get('note', '').size() <= 200
+        && p.at is timestamp
         && p.by == myEmail();
     }
     function validPayments() {
@@ -78,21 +86,67 @@ service cloud.firestore {
                     && newPays()[0:oldPays().size()] == oldPays()
                     && validPayEntry(newPays()[oldPays().size()]))));
     }
+    // الطلب اليدوي: سجل الدفعات فاضي، أو دفعة وحدة (اللي دفعها الزبون وقت الطلب)
+    function validManualPayments() {
+      return !('payments' in request.resource.data)
+        || (request.resource.data.payments is list
+            && (request.resource.data.payments.size() == 0
+                || (request.resource.data.payments.size() == 1
+                    && validPayEntry(request.resource.data.payments[0]))));
+    }
     function validOrderId(id) { return id.matches('^A3M-[A-Z0-9-]{6,40}$'); }
     function orderPath(id)   { return /databases/$(database)/documents/orders/$(id); }
+    function privatePath(id) { return /databases/$(database)/documents/orderPrivate/$(id); }
     function orderExists(id) { return exists(orderPath(id)); }
+    function orderFilePath(id, fid) { return /databases/$(database)/documents/orders/$(id)/files/$(fid); }
+    // مرفق رسالة الطلب: ملف محادثة (kind = chat) مرفوع لنفس الطلب ومن نفس المرسل
+    // (by = 'customer' للزبون، أو 'staff' للفريق: رابط الطلب يقرأ الملف، فما فيه إيميل العامل)
+    function validMsgFile(orderId, by) {
+      return !('fileId' in request.resource.data)
+        || (request.resource.data.fileId is string
+            && request.resource.data.fileId.matches('^[A-Za-z0-9]{1,40}$')
+            && exists(orderFilePath(orderId, request.resource.data.fileId))
+            && get(orderFilePath(orderId, request.resource.data.fileId)).data.by == by
+            && get(orderFilePath(orderId, request.resource.data.fileId)).data.kind == 'chat'
+            && request.resource.data.get('fileType', '') in ['image', 'file']);
+    }
     function validStatus(s)  { return s in ['pending','pending_payment','confirmed','printing','ready','shipped','delivered','cancelled','returned']; }
 
-    // ───────── طلب الزبون من صفحة الدفع ─────────
+    // ───────── بيانات الزبون ─────────
+    // الطلب (orders/{id}) ينقرأ برقمه، فما فيه إلا الاسم والولاية وملاحظات التصميم (المطبعة والمصمم يحتاجونها).
+    // الهاتف والمدينة والعنوان والإيميل في orderPrivate/{id}: تنكتب مع الطلب في نفس الدفعة، ويقرأها المكتب بس.
     function validCustomer(c) {
       return c is map
-        && c.keys().hasOnly(['name', 'phone', 'wilaya', 'city', 'address', 'notes'])
+        && c.keys().hasOnly(['name', 'wilaya', 'notes'])
         && c.name is string && c.name.size() > 0 && c.name.size() <= 100
-        && c.phone is string && c.phone.size() >= 9 && c.phone.size() <= 20
         && c.get('wilaya', '') is string && c.get('wilaya', '').size() <= 60
-        && c.get('city', '') is string && c.get('city', '').size() <= 80
-        && c.address is string && c.address.size() > 0 && c.address.size() <= 400
         && c.get('notes', '') is string && c.get('notes', '').size() <= 1000;
+    }
+    // strict = طلب من صفحة الدفع (الهاتف والعنوان إجباريين). الطلب اليدوي: كله اختياري
+    // (زبون المحل ممكن ما يعطي هاتف ولا عنوان).
+    function validContact(d, strict) {
+      return d is map
+        && d.keys().hasOnly(['phone', 'city', 'address', 'email', 'createdAt'])
+        && d.get('phone', '') is string && d.get('phone', '').size() <= 20
+        && d.get('city', '') is string && d.get('city', '').size() <= 80
+        && d.get('address', '') is string && d.get('address', '').size() <= 400
+        && d.get('email', '') is string && d.get('email', '').size() <= 120
+        && (!strict || (d.get('phone', '').size() >= 9 && d.get('address', '').size() > 0));
+    }
+    // بطاقة التتبع (orderTrack/{id}) = نسخة من الطلب كما هو بعد الكتابة (o = getAfter): نفس الحالة
+    // والتاريخ والحساب والاسم والمجموع وطريقة الدفع. cart = صور المنتجات بس ({id, emoji}، القواعد
+    // ما تقدر تقارن القائمة عنصر عنصر). نفس trackOf في scripts/admin/data.js وصفحة الدفع.
+    function validTrack(id, t, o) {
+      return t is map
+        && t.keys().hasOnly(['id', 'status', 'createdAt', 'userId', 'customer', 'pricing', 'payment', 'cart'])
+        && t.id == id
+        && t.status == o.get('status', '')
+        && t.get('createdAt', null) == o.get('createdAt', null)
+        && t.get('userId', null) == o.get('userId', null)
+        && t.customer == { 'name': o.get('customer', {}).get('name', '') }
+        && t.pricing == { 'total': o.get('pricing', {}).get('total', 0) }
+        && t.payment == { 'method': o.get('payment', {}).get('method', '') }
+        && t.cart is list && t.cart.size() <= 60;
     }
     function codePath(code) { return /databases/$(database)/documents/discountCodes/$(code); }
     // كود الخصم: موجود، مفعّل، نفس النسبة، وما انتهى (نفس usable في discounts.js)
@@ -112,7 +166,7 @@ service cloud.firestore {
         && p.keys().hasOnly(['subtotal', 'bulkDiscount', 'codeDiscount', 'discountPct', 'codeUsed', 'total', 'shipping'])
         && p.keys().hasAll(['subtotal', 'bulkDiscount', 'codeDiscount', 'discountPct', 'codeUsed', 'total', 'shipping'])
         && p.subtotal is int && p.subtotal >= 0 && p.subtotal <= 5000000
-        && p.bulkDiscount == (p.subtotal >= 5000 ? math.floor(p.subtotal * 20 / 100.0) : 0)
+        && p.bulkDiscount == math.floor((p.subtotal >= 5000 ? p.subtotal * 20 : 0) / 100.0)
         && p.discountPct is int && p.codeUsed is string
         && ((p.codeUsed == '' && p.discountPct == 0 && p.codeDiscount == 0)
             || (validCode(p.codeUsed, p.discountPct)
@@ -162,10 +216,9 @@ service cloud.firestore {
 
     // ───────── الطلبات ─────────
     match /orders/{orderId} {
-      // get بمعرّف الطلب (الزبون يتابع طلبه من chat.html). list للأدمن أو لصاحب الحساب فقط.
-      allow get:  if validOrderId(orderId) || isAdmin();
-      allow list: if isStaff()
-                  || (signedIn() && resource.data.userId == request.auth.uid);
+      // الطلب كامل للفريق بس (فيه ملاحظة الأدمن وإيميلات الفريق والدفعات). الزبون يتابع طلبه
+      // برابطه من بطاقة التتبع orderTrack/{id}، والهاتف والعنوان في orderPrivate (تحت).
+      allow get, list: if isStaff();
 
       // طلب الزبون (pages/checkout.html): شكل صارم + حساب المجموع والخصم.
       // (لو SERVER_ORDERS=true على خطة Blaze: اجعلها false)
@@ -178,6 +231,7 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time
         && validCustomer(request.resource.data.customer)
+        && existsAfter(privatePath(orderId))
         && request.resource.data.payment is map
         && request.resource.data.payment.keys().hasOnly(['method', 'status'])
         && request.resource.data.payment.method in ['cod', 'ccp']
@@ -197,22 +251,26 @@ service cloud.firestore {
             || request.resource.data.userId == null
             || (signedIn() && request.resource.data.userId == request.auth.uid));
 
-      // طلب يدوي من اللوحة (المالك والمدير بس): أي حالة، بس لازم source = manual ومين سواه
+      // طلب يدوي من اللوحة (المالك والمدير بس): أي حالة، بس لازم source = manual ومين سواه.
+      // بيانات الزبون بشكل محدد، وسجل الدفعات فاضي أو دفعة وحدة باسم اللي سوّى الطلب.
       allow create: if (isAdmin() || role() == 'manager')
         && validOrderId(orderId)
         && request.resource.data.id == orderId
         && request.resource.data.source == 'manual'
         && request.resource.data.createdBy == myEmail()
+        && request.resource.data.get('userId', null) == null
         && request.resource.data.keys().hasOnly(
              ['id','status','createdAt','updatedAt','customer','payment','cart','pricing','statusHistory','userId',
               'source','createdBy','adminNote','assignedTo','assignedAt','payments'])
         && request.resource.data.status in ['pending','pending_payment','confirmed','printing','ready','shipped','delivered','cancelled','returned']
-        && request.resource.data.customer.name is string
-        && request.resource.data.customer.name.size() > 0 && request.resource.data.customer.name.size() <= 100
+        && validCustomer(request.resource.data.customer)
+        && existsAfter(privatePath(orderId))
         && request.resource.data.cart is list
         && request.resource.data.cart.size() >= 1 && request.resource.data.cart.size() <= 60
-        && request.resource.data.pricing.total is number
-        && request.resource.data.pricing.total >= 0 && request.resource.data.pricing.total <= 50000000;
+        && request.resource.data.pricing is map
+        && request.resource.data.pricing.get('total', -1) is number
+        && request.resource.data.pricing.total >= 0 && request.resource.data.pricing.total <= 50000000
+        && validManualPayments();
 
       // التعديل حسب الرتبة، والحذف النهائي للمالك بس
       // assignedTo = إيميل العامل الماسك الطلب (الخدمة تعيّن أي أحد، المطبعة تمسكه لنفسها بس)
@@ -246,9 +304,19 @@ service cloud.firestore {
       match /messages/{msgId} {
         allow get, list: if validOrderId(orderId) || isOffice();
 
-        // الزبون: نص، أو ملف مرفوع لنفس الطلب (fileId = رقم الملف في orders/{id}/files)
-        allow create:
-          if isOffice()
+        // نص، أو ملف محادثة رفعه المرسل نفسه لنفس الطلب (fileId = رقم الملف في orders/{id}/files)
+        // المكتب: نفس شكل رسائل اللوحة (scripts/admin/data.js: sendMessage / sendFile)
+        allow create: if
+          (isOffice()
+            && request.resource.data.keys().hasOnly(['text','role','createdAt','read','fileId','fileType'])
+            && request.resource.data.keys().hasAll(['text','role','createdAt','read'])
+            && request.resource.data.role == 'admin'
+            && request.resource.data.text is string
+            && request.resource.data.text.size() <= 2000
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.read == true
+            && validMsgFile(orderId, 'staff'))
+          // الزبون (pages/chat.html)
           || (request.resource.data.role == 'customer'
               && validOrderId(orderId)
               && orderExists(orderId)
@@ -258,11 +326,7 @@ service cloud.firestore {
               && request.resource.data.text.size() <= 2000
               && request.resource.data.createdAt == request.time
               && request.resource.data.read == false
-              && (!('fileId' in request.resource.data)
-                  || (request.resource.data.fileId is string
-                      && request.resource.data.fileId.matches('^[A-Za-z0-9]{1,40}$')
-                      && exists(/databases/$(database)/documents/orders/$(orderId)/files/$(request.resource.data.fileId))
-                      && request.resource.data.get('fileType', '') in ['image', 'file'])));
+              && validMsgFile(orderId, 'customer'));
 
         allow update, delete: if isAdmin();
       }
@@ -271,7 +335,8 @@ service cloud.firestore {
       // services/order-files.js: الأجزاء أولاً (parts/000..005، كل جزء ≤ 900KB) ثم الوصف.
       // بعد ما ينكتب الوصف ما ينضاف ولا يتعدّل جزء، فالملف الموجود كامل وما يتغيّر.
       // الزبون: ملفه من صفحة الدفع (design) وملفات المصمم (print/source) ومرفقات الشات.
-      // الفريق: مرفقات الشات باسمه. القراءة: بمعرّف الطلب + معرّف الملف، أو الفريق.
+      // الفريق: مرفقات الشات (by = 'staff'، بدون إيميل العامل لأن رابط الطلب يقرأ الملف).
+      // القراءة: بمعرّف الطلب + معرّف الملف، أو الفريق.
       match /files/{fileId} {
         allow get: if validOrderId(orderId) || isStaff();
         allow list: if isStaff();
@@ -289,7 +354,7 @@ service cloud.firestore {
           && request.resource.data.get('face', '') is string && request.resource.data.get('face', '').size() <= 20
           && request.resource.data.get('dpi', 0) is int && request.resource.data.get('dpi', 0) <= 1200
           && ((request.resource.data.by == 'customer' && request.resource.data.kind in ['design', 'print', 'source', 'chat'])
-              || (isStaff() && request.resource.data.by == myEmail() && request.resource.data.kind == 'chat'));
+              || (isStaff() && request.resource.data.by == 'staff' && request.resource.data.kind == 'chat'));
         allow delete: if isAdmin() || role() == 'manager';
 
         match /parts/{part} {
@@ -301,7 +366,11 @@ service cloud.firestore {
             && request.resource.data.keys().hasOnly(['data'])
             && request.resource.data.data is bytes
             && request.resource.data.data.size() <= 921600;
-          allow delete: if isAdmin() || role() == 'manager';
+          // أجزاء ملف ما كمل رفعه (ما له وصف بعد): اللي رفعه ينظّفها لو فشل الرفع، عشان ما تبقى
+          // تاخذ من مساحة Firestore. بعد ما ينكتب الوصف ما أحد يحذف جزء إلا المالك والمدير.
+          // (رقم الملف عشوائي وما ينعرض لأحد قبل ما يكمل، فما أحد غير اللي رفعه يعرفه)
+          allow delete: if isAdmin() || role() == 'manager'
+            || (validOrderId(orderId) && !exists(orderFilePath(orderId, fileId)));
         }
       }
 
@@ -334,6 +403,41 @@ service cloud.firestore {
             || (isDesignTeam() && get(/databases/$(database)/documents/orders/$(orderId)/proofs/$(pid)).data.by == myEmail());
         }
       }
+    }
+
+    // ───────── هاتف الزبون ومدينته وعنوانه وإيميله (لكل طلب) ─────────
+    // المكتب بس يقرأها. تنكتب مع الطلب في نفس الدفعة (صفحة الدفع أو الطلب اليدوي)، وتاريخها نفس
+    // تاريخ الطلب (اللوحة تجيبها بنفس الترتيب والحد). ما تتعدّل بعدها، والحذف مع الطلب (المالك).
+    // الطلبات القديمة ينقلها أداة النقل (فرع hardening، مو في main) (بمفتاح الخدمة، يتجاوز القواعد).
+    match /orderPrivate/{orderId} {
+      allow get, list: if isOffice();
+      allow create: if validOrderId(orderId)
+        && !exists(orderPath(orderId))
+        && existsAfter(orderPath(orderId))
+        && request.resource.data.createdAt == getAfter(orderPath(orderId)).data.createdAt
+        && (getAfter(orderPath(orderId)).data.get('source', '') == 'manual'
+              ? (isAdmin() || role() == 'manager') && validContact(request.resource.data, false)
+              : validContact(request.resource.data, true));
+      allow delete: if isAdmin();
+    }
+
+    // ───────── بطاقة التتبع: اللي يشوفه الزبون برابط الطلب (chat.html) وفي صفحة حسابه ─────────
+    // نسخة صغيرة من الطلب (validTrack فوق). صفحة الدفع والطلب اليدوي يكتبونها مع الطلب في نفس
+    // الدفعة، واللوحة تعيد كتابتها كاملة مع كل تغيير حالة (وتنشئها لو ناقصة).
+    // الطلبات القديمة ينشئ بطاقاتها أداة النقل (فرع hardening، مو في main).
+    match /orderTrack/{orderId} {
+      allow get:  if validOrderId(orderId) || isStaff();
+      allow list: if isStaff() || (signedIn() && resource.data.userId == request.auth.uid);
+      // صفحة الدفع: مع الطلب الجديد بس
+      allow create: if validOrderId(orderId)
+        && !exists(orderPath(orderId))
+        && existsAfter(orderPath(orderId))
+        && validTrack(orderId, request.resource.data, getAfter(orderPath(orderId)).data);
+      // الفريق: نسخة من الطلب كما هو بعد الكتابة
+      allow create, update: if isStaff()
+        && existsAfter(orderPath(orderId))
+        && validTrack(orderId, request.resource.data, getAfter(orderPath(orderId)).data);
+      allow delete: if isAdmin();
     }
 
     // ───────── قوائم الأدمن (لوحة الأدمن الجديدة) ─────────
@@ -466,6 +570,57 @@ service cloud.firestore {
             || (isDesignTeam() && get(/databases/$(database)/documents/groupAssets/$(gid)/files/$(fid)).data.by == myEmail());
         }
       }
+    }
+
+    // ───────── الكتالوج: المنتجات والأسعار (قسم 🏷️ المنتجات في اللوحة) ─────────
+    // catalog/main = { version, products[], papers[], basePrices{}, updatedAt, updatedBy }
+    // الموقع يقرأه (أي أحد)، والمالك والمدير بس يكتبونه.
+    // version لازم يزيد 1 بالضبط: لو اثنين حفظوا من نفس النسخة، الثاني ينرفض وما يمسح شغل الأول.
+    function isCatalogEditor() { return isAdmin() || role() == 'manager'; }
+    function catalogPath() { return /databases/$(database)/documents/catalog/main; }
+    function validCatalog(d) {
+      return d.keys().hasOnly(['version', 'products', 'papers', 'basePrices', 'updatedAt', 'updatedBy', 'note'])
+        && d.keys().hasAll(['version', 'products', 'papers', 'basePrices', 'updatedAt', 'updatedBy'])
+        && d.version is int
+        && d.products is list && d.products.size() <= 300
+        && d.papers is list && d.papers.size() <= 60
+        && d.basePrices is map && d.basePrices.size() <= 40
+        && d.updatedBy == myEmail()
+        && d.get('note', '') is string && d.get('note', '').size() <= 300;
+    }
+    match /catalog/{docId} {
+      allow read: if true;
+      allow create: if isCatalogEditor() && docId == 'main'
+        && validCatalog(request.resource.data) && request.resource.data.version == 1
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isCatalogEditor() && docId == 'main'
+        && validCatalog(request.resource.data) && request.resource.data.version == resource.data.version + 1
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+    // كل نسخة محفوظة: catalogHistory/v{رقم النسخة}، تنكتب مع الحفظ نفسه وما تتعدّل بعدها
+    match /catalogHistory/{vid} {
+      allow read: if isCatalogEditor();
+      allow create: if isCatalogEditor()
+        && validCatalog(request.resource.data)
+        && vid == 'v' + string(request.resource.data.version)
+        && getAfter(catalogPath()).data.version == request.resource.data.version;
+      allow update, delete: if false;
+    }
+    // صور المنتجات المرفوعة (ما فيه Storage في الخطة المجانية): الصورة نص data:image/… أقل من 1MB
+    match /catalogImages/{imgId} {
+      allow read: if true;
+      allow create: if isCatalogEditor()
+        && request.resource.data.keys().hasOnly(['data', 'type', 'name', 'by', 'at'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 1000000
+        && request.resource.data.data.matches('^data:image/(webp|jpeg|png);base64,.*')
+        && request.resource.data.type in ['image/webp', 'image/jpeg', 'image/png']
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.by == myEmail()
+        && request.resource.data.at == request.time;
+      allow update: if false;
+      allow delete: if isCatalogEditor();
     }
 
     // ───────── كل شيء آخر مرفوض ─────────

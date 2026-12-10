@@ -4,6 +4,9 @@
 // يُحمَّل كـ <script type="module"> في index.html
 // ============================================================
 
+// المنتجات والأسعار من لوحة الإدارة (Firestore catalog/main)، لو انحفظت هناك
+import { cachedCatalog, fetchCatalog, applyCatalog, loadCatalogImages } from "./catalog-live.js";
+
 // مسار مجلد data — يتكيّف تلقائياً حسب موقع الصفحة
 const IN_PAGES = window.location.pathname.includes("/pages/");
 const DATA_BASE = IN_PAGES ? "../scripts/data/" : "scripts/data/";
@@ -103,11 +106,18 @@ async function loadAllData() {
       bt:     p.bt,
     }));
 
+    // ── آخر نسخة من لوحة الإدارة محفوظة في المتصفح: نطبّقها فوراً ──
+    const cached = cachedCatalog();
+    if (cached) {
+      try { applyCatalog(cached); }
+      catch (e) { console.warn("A3M catalog cache:", e); }
+    }
+
     // ── أطلق event: البيانات جاهزة ────────────────────────────
     // العلامة تخلّي أي سكربت يتحمّل متأخراً يعرف إن الحدث فات
     window._a3mDataReady = true;
     window.dispatchEvent(new Event("a3m-data-ready"));
-    console.log("✦ A3M data loaded:", products.length, "products");
+    console.log("✦ A3M data loaded:", window.PD.length, "products", cached ? "(catalog v" + cached.version + ")" : "(json)");
 
     // ── طبّق اللغة المحفوظة بعد تحميل البيانات ───────────────
     const savedLang = localStorage.getItem("a3m_lang") || "ar";
@@ -120,9 +130,32 @@ async function loadAllData() {
       window.renderProducts(window.currentCat || "all");
     }
 
+    refreshCatalog(cached);
+
   } catch (err) {
     console.error("✕ A3M data setup error:", err);
   }
+}
+
+// ── نسأل Firestore عن نسخة أحدث من اللي طبّقناها ─────────────
+function rerender() {
+  if (typeof window.renderProducts === "function") window.renderProducts(window.currentCat || "all");
+  window.dispatchEvent(new Event("a3m-catalog-updated"));
+}
+async function refreshCatalog(cached) {
+  let live;
+  try { live = await fetchCatalog(); }
+  catch (e) { console.warn("A3M catalog:", e.message || e); live = cached; }
+  if (!live) {
+    // المستند انحذف من اللوحة: نرجع لملفات JSON مع التحميل الجاي (الكاش انمسح)
+    return;
+  }
+  if (!cached || live.version !== cached.version) {
+    applyCatalog(live);
+    rerender();
+    console.log("✦ A3M catalog v" + live.version);
+  }
+  if (await loadCatalogImages(live)) { applyCatalog(live); rerender(); }
 }
 
 // تحميل فوري

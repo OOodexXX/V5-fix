@@ -206,7 +206,7 @@ export async function changeStatus(order, status, select, note) {
     return;
   }
   try {
-    await data.setOrderStatus(order.id, status, note);
+    await data.setOrderStatus(order, status, note);
     toast(tr("{0} صار الطلب: {1}", statusIcon(status), statusLabel(status)));
   } catch (e) {
     if (select) select.value = statusOf(order);
@@ -347,7 +347,7 @@ const sizeTxt = (n) => !n ? "" : n < 1024 * 1024 ? Math.max(1, Math.round(n / 10
 function fileRow(order, f) {
   const k = KIND[f.kind] || { icon: "📎", label: f.kind || "" };
   const meta = [k.label, f.face ? tr("وجه: {0}", f.face) : "", f.dpi ? f.dpi + " DPI" : "", sizeTxt(f.size),
-    f.by && f.by !== "customer" ? nameOf(f.by) : ""].filter(Boolean).join(" · ");
+    f.by === "staff" ? tr("👥 الفريق") : f.by && f.by !== "customer" ? nameOf(f.by) : ""].filter(Boolean).join(" · ");
   const low = f.kind === "print" && f.dpi && f.dpi < 150;
   const btn = h("button", { type: "button", class: "link-btn" }, tr("⬇️ تحميل"));
   btn.addEventListener("click", async () => {

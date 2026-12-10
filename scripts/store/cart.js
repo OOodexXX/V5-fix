@@ -30,6 +30,27 @@ function saveCart() {
   localStorage.setItem(CART_KEY, JSON.stringify(toSave));
 }
 
+// ── أسعار السلة = أسعار الكتالوج الحالية ───────────────────────
+// لو المالك غيّر السعر من اللوحة، المنتج اللي في سلة الزبون ياخذ السعر الجديد.
+// التصاميم الخاصة (isCustom) سعرها من المصمم، ما نلمسها.
+function repriceCart() {
+  const PD = window.PD, PA = window.PAPERS;
+  if (!Array.isArray(PD) || !cart.length) return;
+  let changed = false;
+  for (const it of cart) {
+    if (it.isCustom) continue;
+    const id = String(it.id);
+    let price = null, m;
+    if ((m = /^paper-(.+)$/.exec(id))) price = (PA || []).find((p) => String(p.size) === m[1])?.price ?? null;
+    else if ((m = /^(\d+)(?:-.*)?$/.exec(id))) price = PD[Number(m[1])]?.price ?? null;
+    price = Number(price);
+    if (price > 0 && price !== Number(it.price)) { it.price = price; changed = true; }
+  }
+  if (changed) { saveCart(); updateCart(); }
+}
+window.addEventListener("a3m-data-ready", repriceCart);
+window.addEventListener("a3m-catalog-updated", repriceCart);
+
 // ── Paper add ─────────────────────────────────────────────────
 
 function addPaperToCart(size, price) {
@@ -53,7 +74,7 @@ function quickAdd(id) {
   // Store first product image URL for cart display
   const rawImg = window.PROD_IMGS?.[id]?.[0] || null;
   // Normalize path — always store relative to root (no ../)
-  const imgUrl = rawImg ? rawImg.replace(/^\.\.\//, '') : null;
+  const imgUrl = rawImg && !rawImg.startsWith("data:") ? rawImg.replace(/^\.\.\//, '') : null;
   if (ex) ex.qty++;
   else cart.push({ id, name: info.n, emoji: p.emoji, price: p.price, qty: 1, imgUrl });
   saveCart(); updateCart();
@@ -172,7 +193,7 @@ function addToCartFromModal() {
   const key   = p.id + (selectedSize ? "-" + selectedSize : "");
   const label = info.n + (selectedSize ? ` (${selectedSize})` : "");
   const rawImg2 = window.PROD_IMGS?.[p.id]?.[0] || null;
-  const imgUrl = rawImg2 ? rawImg2.replace(/^\.\.\//, '') : null;
+  const imgUrl = rawImg2 && !rawImg2.startsWith("data:") ? rawImg2.replace(/^\.\.\//, '') : null;
   const ex = cart.find(i => i.id === key);
   if (ex) ex.qty += modalQty;
   else cart.push({ id: key, name: label, emoji: p.emoji, price: p.price, qty: modalQty, imgUrl });

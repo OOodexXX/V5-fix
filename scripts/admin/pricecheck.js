@@ -10,18 +10,25 @@ import { h, clear, money } from "./util.js";
 import { tr } from "./i18n.js";
 import { calcTotals } from "../services/discounts.js";
 import { BASE_PRICES } from "../utils/constants.js";
+import * as data from "./data.js";
 
 // منتجات المصمم → مفتاح السعر الأساسي (نفس priceKey في scripts/designer/designer.js)
 const DESIGNER_KEY = { mug: "mug", tshirt: "tshirt", hoodie: "hoodie", hat: "hat", bag: "bag", paper: "paper", laser: "default", stamp: "stamps" };
 
+// الكتالوج: catalog/main في Firestore (قسم 🏷️ المنتجات)، ولو ما انحفظ للحين: ملفات الموقع
 let catalogP = null;
+let catalogAt = 0;
 function loadCatalog() {
-  if (!catalogP) {
+  if (!catalogP || Date.now() - catalogAt > 5 * 60 * 1000) {
+    catalogAt = Date.now();
     const get = (f) => fetch("../scripts/data/" + f).then((r) => (r.ok ? r.json() : []));
-    catalogP = Promise.all([get("products.json"), get("papers.json")])
-      .then(([prods, papers]) => ({
-        prod: new Map((prods || []).map((p) => [String(p.id), Number(p.price)])),
+    catalogP = data.getCatalog().catch(() => null)
+      .then((live) => live && Array.isArray(live.products) ? live
+        : Promise.all([get("products.json"), get("papers.json")]).then(([products, papers]) => ({ products, papers, basePrices: null })))
+      .then(({ products, papers, basePrices }) => ({
+        prod: new Map((products || []).map((p) => [String(p.id), Number(p.price)])),
         paper: new Map((papers || []).map((p) => [String(p.size), Number(p.price)])),
+        base: { ...BASE_PRICES, ...(basePrices || {}) },
       }))
       .catch(() => { catalogP = null; return null; });
   }
@@ -32,7 +39,7 @@ function loadCatalog() {
 function minPrice(it, cat) {
   if (it.isCustom) {
     const key = DESIGNER_KEY[it.prodType] || "default";
-    return BASE_PRICES[key] ?? BASE_PRICES.default;   // المصمم: السعر الأساسي + التصميم
+    return cat.base[key] ?? cat.base.default;   // المصمم: السعر الأساسي + التصميم
   }
   const id = String(it.id ?? "");
   let m = /^(\d+)(?:-.*)?$/.exec(id);

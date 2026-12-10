@@ -21,6 +21,7 @@ const VIEWS = {
   graph:      ["owner", "manager"],
   accounting: ["owner"],
   team:       ["owner"],
+  products:   ["owner", "manager"],
   talk:       ["owner", "manager", "support", "production", "designer"],
 };
 export const PRODUCTION_STATUSES = ["confirmed", "printing", "ready"];

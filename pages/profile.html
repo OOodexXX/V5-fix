@@ -426,6 +426,9 @@
     .order-status { padding:3px 12px; border-radius:20px; font-size:11px; font-weight:700; }
     .status-pending { background:rgba(201,168,76,.12); color:var(--gold); }
     .status-done { background:rgba(34,197,94,.12); color:#22c55e; }
+    .status-cancel { background:rgba(239,68,68,.12); color:#ef4444; }
+    .order-track { font-size:12px; font-weight:700; color:var(--gold); text-decoration:none; white-space:nowrap; }
+    .order-track:hover { text-decoration:underline; }
 
     /* Empty state */
     .empty-state { text-align:center; padding:3rem 1rem; color:var(--txt3); }
@@ -939,27 +942,74 @@ function loadDesigns(){
 //  ORDERS
 // ════════════════════════════════
 function _esc(v){ return String(v==null?'':v).replace(/[&<>"'`]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]; }); }
-function loadOrders(){
-  try {
-    var orders = JSON.parse(localStorage.getItem('a3m_orders')||'[]');
-    var list = document.getElementById('ordersList');
-    var emptyEl = document.getElementById('ordersEmpty');
-    if(orders.length){
-      emptyEl.style.display='none';
-      list.innerHTML = '';
-      orders.forEach(function(o){
-        var card = document.createElement('div');
-        card.className = 'order-card';
-        card.innerHTML = '<div><div class="order-id">#'+_esc(o.id)+'</div><div class="order-date">'+_esc(o.date)+'</div></div><div class="order-status status-'+(o.done?'done':'pending')+'">'+(o.done?'✅ مكتمل':'⏳ قيد المعالجة')+'</div>';
-        list.appendChild(card);
-      });
-      document.getElementById('statOrders').textContent = orders.length;
-    }else{
-      emptyEl.style.display='block';
-      list.innerHTML='';
-    }
-  }catch(e){}
+var ORDER_ST = {
+  ar:{ pending:'جديد', pending_payment:'بانتظار الدفع', confirmed:'مؤكد', printing:'قيد الطباعة', ready:'جاهز للشحن', shipped:'تم الشحن', delivered:'تم التسليم', cancelled:'ملغي', returned:'مرتجع', track:'تتبع الطلب' },
+  en:{ pending:'New', pending_payment:'Awaiting payment', confirmed:'Confirmed', printing:'Printing', ready:'Ready to ship', shipped:'Shipped', delivered:'Delivered', cancelled:'Cancelled', returned:'Returned', track:'Track order' },
+  fr:{ pending:'Nouvelle', pending_payment:'En attente de paiement', confirmed:'Confirmée', printing:'Impression', ready:'Prête à expédier', shipped:'Expédiée', delivered:'Livrée', cancelled:'Annulée', returned:'Retournée', track:'Suivre' }
+};
+var _cloudOrders = [];   // طلبات الحساب من Firestore (لما يكون مسجّل دخول)، الحالة فيها حية
+var _ordersUid = null;   // حساب Firebase الحالي (من onAuthStateChanged تحت)
+
+function _orderTime(o){
+  var c = o && o.createdAt;
+  var d = c && typeof c.toDate === 'function' ? c.toDate() : (c ? new Date(c) : null);
+  return d && !isNaN(d.getTime()) ? d : null;
 }
+// طلبات هذا الجهاز (a3m_orders، تنحفظ من صفحة الدفع): الحساب يشوف طلباته وطلبات الزائر
+// من نفس الجهاز، وما يشوف طلبات حساب ثاني سجّل من نفس المتصفح
+function _localOrders(uid){
+  try {
+    var list = JSON.parse(localStorage.getItem('a3m_orders')||'[]');
+    return (Array.isArray(list) ? list : []).filter(function(o){
+      return o && o.id && (!o.userId || o.userId === uid);
+    });
+  } catch(e){ return []; }
+}
+function renderProfileOrders(){
+  var list = document.getElementById('ordersList');
+  var emptyEl = document.getElementById('ordersEmpty');
+  if(!list || !emptyEl) return;
+  var uid = _ordersUid;
+  if (!uid) { try { var cu = JSON.parse(localStorage.getItem('a3m_user')||'null'); uid = (cu && cu.uid) || null; } catch(e){} }
+  // Firestore أولاً (الحالة الحية)، وبعدها نسخة الجهاز للطلبات اللي ما رجعت منه
+  var seen = {}, orders = [];
+  _cloudOrders.concat(_localOrders(uid)).forEach(function(o){
+    if (!seen[o.id]) { seen[o.id] = 1; orders.push(o); }
+  });
+  orders.sort(function(a,b){ return (_orderTime(b)||0) - (_orderTime(a)||0); });
+
+  var t = ORDER_ST[_lang] || ORDER_ST.ar;
+  var loc = _lang==='ar' ? 'ar-DZ' : _lang==='fr' ? 'fr-FR' : 'en-GB';
+  list.innerHTML = '';
+  document.getElementById('statOrders').textContent = String(orders.length);
+  emptyEl.style.display = orders.length ? 'none' : 'block';
+  orders.slice(0, 30).forEach(function(o){
+    var status = t[o.status] ? o.status : 'pending';
+    var d = _orderTime(o);
+    var card = document.createElement('div');
+    card.className = 'order-card';
+    var info = document.createElement('div');
+    info.innerHTML = '<div class="order-id">#'+_esc(o.id)+'</div><div class="order-date">'
+      +_esc(d ? d.toLocaleDateString(loc,{day:'numeric',month:'short',year:'numeric'}) : (o.date||''))+'</div>';
+    var badge = document.createElement('div');
+    var ended = status==='cancelled' || status==='returned';
+    badge.className = 'order-status status-' + (status==='delivered' ? 'done' : ended ? 'cancel' : 'pending');
+    badge.textContent = (status==='delivered' ? '✅ ' : ended ? '✕ ' : '⏳ ') + t[status];
+    var track = document.createElement('a');
+    track.className = 'order-track';
+    track.href = 'chat.html?ref=' + encodeURIComponent(o.id);
+    track.textContent = t.track;
+    card.appendChild(info); card.appendChild(badge); card.appendChild(track);
+    list.appendChild(card);
+  });
+}
+// الوحدة تحت تنادي هذي لما توصل طلبات الحساب من Firestore
+window._setCloudOrders = function(list, uid){
+  _cloudOrders = Array.isArray(list) ? list : [];
+  _ordersUid = uid || null;
+  renderProfileOrders();
+};
+function loadOrders(){ renderProfileOrders(); }
 
 // ════════════════════════════════
 //  TABS
@@ -1082,6 +1132,8 @@ function applyLangUI(lang){
 
   // Reload user data for member since text
   loadUserData();
+  // حالات الطلبات وزر التتبع باللغة الجديدة
+  if (typeof renderProfileOrders === 'function') renderProfileOrders();
 }
 
 function safe(id, val){
@@ -1205,13 +1257,27 @@ window.addEventListener('message', function(e){
 <script type="module">
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, query, where, limit, getDocs }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { firebaseConfig } from "../scripts/services/firebase-config.js";
-const auth = getAuth(getApps().length ? getApps()[0] : initializeApp(firebaseConfig));
+const app  = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db   = getFirestore(app);
 window._fbSignOut = () => signOut(auth);
-onAuthStateChanged(auth, (u) => {
+onAuthStateChanged(auth, async (u) => {
   if (!u && localStorage.getItem('a3m_user')) {   // الجلسة انتهت: الكاش القديم ما يمثّل أحد
     localStorage.removeItem('a3m_user');
     if (typeof loadUserData === 'function') loadUserData();
+  }
+  if (!u) { window._setCloudOrders?.([], null); return; }
+  // طلبات الحساب من Firestore (من أي جهاز طلب منه): بطاقات التتبع (orderTrack) بس، والقواعد
+  // تسمح للحساب يقرأ بطاقاته بس (userId). الطلب كامل للفريق بس
+  try {
+    const snap = await getDocs(query(collection(db, 'orderTrack'), where('userId', '==', u.uid), limit(50)));
+    window._setCloudOrders?.(snap.docs.map((d) => ({ ...d.data(), id: d.id })), u.uid);
+  } catch (e) {
+    console.warn('account orders:', e && e.code);   // بدون إنترنت: تبقى نسخة الجهاز
+    window._setCloudOrders?.([], u.uid);
   }
 });
 </script>

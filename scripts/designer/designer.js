@@ -2296,13 +2296,30 @@
     }
     return next(0);
   }
+  // كل وجه فيه تصميم لازم يطلع له ملف طباعة، ومشروع التصميم لازم ينحفظ. لو شي منها فشل
+  // نمسح اللي انحفظ ونرجع خطأ، فالتصميم ما يدخل السلة (قبل كان الخطأ ينبلع ويوصل الطلب
+  // للمطبعة بدون ملف الطباعة).
   function storeOrderFiles(itemId, pack) {
     var faces = P().faces.filter(function (f) { return FD(f.id).els.length || FD(f.id).bg; });
+    if (!faces.length) return Promise.reject(new Error("ما في وجه فيه تصميم للطباعة"));
+    // خطأ المتصفح (IndexedDB) يطلع بالإنجليزي، فنبدّله برسالة مفهومة
+    var save = function (k, v) {
+      return kvSet(k, v).catch(function (e) { console.warn("idb:", e); throw new Error("ما قدرت أحفظ ملفات التصميم على الجهاز (ممكن مساحة المتصفح ممتلئة)"); });
+    };
     var jobs = faces.map(function (f) {
-      return printBlob(f.id).then(function (r) { if (r) return kvSet("print:" + itemId + ":" + f.id, r); });
+      return printBlob(f.id).then(function (r) {
+        if (!r || !r.blob || !r.blob.size) throw new Error("ما قدرت أجهّز ملف الطباعة للوجه «" + f.name + "» (الصورة كبيرة جداً أو الجهاز ما قدر يرسمها)");
+        return save("print:" + itemId + ":" + f.id, r);
+      });
     });
-    jobs.push(kvSet("src:" + itemId, pack));
-    return Promise.all(jobs).catch(function (e) { console.warn("order files:", e); });
+    jobs.push(save("src:" + itemId, pack));
+    return Promise.allSettled(jobs).then(function (res) {
+      var bad = res.filter(function (x) { return x.status === "rejected"; })[0];
+      if (!bad) return true;
+      var undo = faces.map(function (f) { return kvDel("print:" + itemId + ":" + f.id).catch(function () {}); });
+      undo.push(kvDel("src:" + itemId).catch(function () {}));
+      return Promise.all(undo).then(function () { throw bad.reason || new Error("ما قدرت أحفظ ملفات التصميم على الجهاز"); });
+    });
   }
   // نمسح ملفات منتجات انشالت من السلة (تاخذ مساحة على الجهاز)
   function pruneOrderFiles() {
@@ -2317,31 +2334,44 @@
     }).catch(function () {});
   }
 
+  var addingToCart = false;   // يمنع ضغطة ثانية وهو يجهّز ملفات الطباعة (تاخذ ثواني)
   function addToCart() {
     if (!hasContent()) { toast("⚠️ التصميم فارغ — أضف نص أو صورة أولاً", "error"); return Promise.resolve(false); }
+    if (addingToCart) return Promise.resolve(false);
     var q = qualityReport();
     return new Promise(function (resolve) {
       var go = function () {
+        addingToCart = true;
+        var finish = function (ok) { addingToCart = false; resolve(ok); };
         var pr = calcPrice(), p = P();
         if (!D.designId) D.designId = uid("d");
         var thumb = mockup(p.faces[0].id, 300, { square: true, bg: true }).toDataURL("image/jpeg", 0.85);
         var item = {
           id: "custom-design-" + Date.now(), name: "تصميم مخصص — " + p.name, emoji: "🎨", price: pr.total, qty: 1,
           imgUrl: thumb, isCustom: true, prodType: D.productId, garmentColor: D.color, designId: D.designId,
-          designName: D.name, faces: p.faces.filter(function (f) { return FD(f.id).els.length; }).map(function (f) { return f.id; }),
+          // نفس الأوجه اللي ينحفظ لها ملف طباعة (فيها عناصر أو خلفية)، وصفحة الدفع تتأكد إن لكل وجه ملف
+          designName: D.name, faces: p.faces.filter(function (f) { return FD(f.id).els.length || FD(f.id).bg; }).map(function (f) { return f.id; }),
           designedAt: new Date().toISOString()
         };
-        // نحفظ نسخة التصميم كاملة على الجهاز حتى نقدر نرجع لها
+        // نحفظ نسخة التصميم كاملة على الجهاز حتى نقدر نرجع لها (لو فشلت ما توقف الطلب)
         var pack = packDesign(); pack.name = D.name; pack.thumb = thumb;
         kvSet("design:" + D.designId, pack).catch(function () {});
-        var KEY = "a3m_cart";
-        try { var cart = JSON.parse(localStorage.getItem(KEY) || "[]"); cart.push(item); localStorage.setItem(KEY, JSON.stringify(cart)); }
-        catch (e) { toast("تعذّر الإضافة للسلة (مساحة المتصفح ممتلئة)", "error"); resolve(false); return; }
-        if (Array.isArray(window.cart)) window.cart.push(item);
-        if (typeof window.updateCart === "function") { try { window.updateCart(); } catch (e) {} }
-        toast("🛒 تمت الإضافة للسلة — " + fmtDzd(pr.total), "ok");
-        // ملف الطباعة ومشروع التصميم لهذا المنتج (صفحة الدفع ترفعها مع الطلب)
-        storeOrderFiles(item.id, pack).then(function () { resolve(true); });
+        toast("⏳ جاري تجهيز ملفات الطباعة…", "", 20000);
+        // ملف الطباعة ومشروع التصميم (صفحة الدفع ترفعها مع الطلب). المنتج ما يدخل السلة
+        // إلا بعد ما تنحفظ فعلاً، عشان ما يوصل طلب للمطبعة بدون ملفاته.
+        storeOrderFiles(item.id, pack).then(function () {
+          var KEY = "a3m_cart";
+          try { var cart = JSON.parse(localStorage.getItem(KEY) || "[]"); cart.push(item); localStorage.setItem(KEY, JSON.stringify(cart)); }
+          catch (e) { pruneOrderFiles(); toast("تعذّر الإضافة للسلة (مساحة المتصفح ممتلئة)", "error"); finish(false); return; }
+          if (Array.isArray(window.cart)) window.cart.push(item);
+          if (typeof window.updateCart === "function") { try { window.updateCart(); } catch (e) {} }
+          toast("🛒 تمت الإضافة للسلة — " + fmtDzd(pr.total), "ok");
+          finish(true);
+        }, function (e) {
+          console.warn("order files:", e);
+          toast("⚠️ ما انضاف التصميم للسلة: " + ((e && e.message) || "ما قدرت أجهّز ملفات الطباعة") + ". جرّب مرة ثانية.", "error", 7000);
+          finish(false);
+        });
       };
       if (q.level === "bad") confirmDlg("في مشاكل بالطباعة", q.issues.filter(function (i) { return i.level === "bad"; }).map(function (i) { return "• " + esc(i.msg); }).slice(0, 4).join("<br/>") + "<br/><br/>تقدر تكمل، بس النتيجة ممكن ما تكون مثل المتوقع.", "أكمل على أي حال", go, function () { resolve(false); });
       else go();
@@ -2796,6 +2826,11 @@
         }
         case "clear": {
           if (!els().length && !FD().bg) { out.errors.push("التصميم فاضي أصلاً"); break; }
+          // أمر يمسح كل شي: نسأل قبل (البوت ممكن يفهم الكلام غلط)
+          if (!a.confirmed) {
+            out.ask = { action: { op: "clear", confirmed: true }, msg: "متأكد؟ هذا يمسح كل العناصر والخلفية من الوجه الحالي.", options: [{ label: "🗑️ نعم، امسح الوجه", id: "confirm-clear" }] };
+            break;
+          }
           FD().els = []; FD().bg = null; UI.sel = [];
           out.done.push("مسحت كل العناصر"); out.changed = true; break;
         }

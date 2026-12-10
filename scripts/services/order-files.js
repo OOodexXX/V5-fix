@@ -15,11 +15,13 @@
 //
 // الترتيب مهم: الأجزاء أولاً ثم الوصف. القواعد ما تسمح بإضافة أجزاء
 // بعد ما ينكتب الوصف، فلو الوصف موجود يعني الملف كامل وما ينعدّل.
+// لو الرفع فشل في النص نحذف الأجزاء اللي انكتبت (القواعد تسمح بهذا بس
+// قبل ما ينكتب الوصف)، وعند القراءة نتأكد إن كل الأجزاء موجودة والحجم مطابق.
 // ============================================================
 
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import {
-  getFirestore, collection, doc, setDoc, getDoc, getDocs, serverTimestamp, Bytes,
+  getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, serverTimestamp, Bytes,
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -47,23 +49,31 @@ export async function uploadOrderFile(orderId, file, meta, onProgress) {
   if (parts > MAX_PARTS) throw Object.assign(new Error("file too big"), { code: "a3m/too-big" });
 
   const ref = doc(collection(db, "orders", orderId, "files"));
-  for (let i = 0; i < parts; i++) {
-    await setDoc(doc(db, "orders", orderId, "files", ref.id, "parts", partId(i)),
-      { data: Bytes.fromUint8Array(buf.subarray(i * PART, (i + 1) * PART)) });
-    if (onProgress) onProgress(Math.round(((i + 1) / parts) * 100));
+  const written = [];
+  try {
+    for (let i = 0; i < parts; i++) {
+      const partRef = doc(db, "orders", orderId, "files", ref.id, "parts", partId(i));
+      await setDoc(partRef, { data: Bytes.fromUint8Array(buf.subarray(i * PART, (i + 1) * PART)) });
+      written.push(partRef);
+      if (onProgress) onProgress(Math.round(((i + 1) / parts) * 100));
+    }
+    const name = String(meta.name || file.name || "file").slice(0, 120);
+    const type = RISKY.test(file.type || "") ? "application/octet-stream" : String(file.type || "application/octet-stream").slice(0, 100);
+    await setDoc(ref, {
+      name, type, size, parts,
+      kind: meta.kind,
+      by: meta.by || "customer",
+      at: serverTimestamp(),
+      ...(meta.item ? { item: String(meta.item).slice(0, 60) } : {}),
+      ...(meta.face ? { face: String(meta.face).slice(0, 20) } : {}),
+      ...(meta.dpi ? { dpi: Math.round(meta.dpi) } : {}),
+    });
+    return { id: ref.id, name, type, size };
+  } catch (e) {
+    // رفع ما كمل: نحذف أجزاءه عشان ما تبقى تاخذ من مساحة Firestore المجانية
+    await Promise.all(written.map((r) => deleteDoc(r).catch(() => {})));
+    throw e;
   }
-  const name = String(meta.name || file.name || "file").slice(0, 120);
-  const type = RISKY.test(file.type || "") ? "application/octet-stream" : String(file.type || "application/octet-stream").slice(0, 100);
-  await setDoc(ref, {
-    name, type, size, parts,
-    kind: meta.kind,
-    by: meta.by || "customer",
-    at: serverTimestamp(),
-    ...(meta.item ? { item: String(meta.item).slice(0, 60) } : {}),
-    ...(meta.face ? { face: String(meta.face).slice(0, 20) } : {}),
-    ...(meta.dpi ? { dpi: Math.round(meta.dpi) } : {}),
-  });
-  return { id: ref.id, name, type, size };
 }
 
 // رابط blob محلي للملف (يتحمّل مرة وحدة لكل ملف)
@@ -76,7 +86,14 @@ export function orderFileUrl(orderId, fileId) {
     const meta = await getDoc(doc(db, "orders", orderId, "files", fileId));
     if (!meta.exists()) throw Object.assign(new Error("file not found"), { code: "a3m/gone" });
     const snap = await getDocs(collection(db, "orders", orderId, "files", fileId, "parts"));
-    const chunks = snap.docs.slice().sort((a, b) => a.id.localeCompare(b.id)).map((d) => d.get("data").toUint8Array());
+    // الملف لازم يكون كامل: نفس عدد الأجزاء وبالترتيب (000، 001، ...) ونفس الحجم المكتوب في الوصف
+    const docs = snap.docs.slice().sort((a, b) => a.id.localeCompare(b.id));
+    const expected = Number(meta.get("parts")) || 0;
+    if (!expected || docs.length !== expected || docs.some((d, i) => d.id !== partId(i)))
+      throw Object.assign(new Error("incomplete file"), { code: "a3m/incomplete-file" });
+    const chunks = docs.map((d) => d.get("data").toUint8Array());
+    if (chunks.reduce((n, c) => n + c.length, 0) !== Number(meta.get("size")))
+      throw Object.assign(new Error("file size mismatch"), { code: "a3m/incomplete-file" });
     const type = meta.get("type") || "application/octet-stream";
     // الصور تنعرض، وأي شي ثاني يتنزّل بس
     const safeType = /^image\/(png|jpeg|webp|gif)$/.test(type) || type === "application/pdf" ? type : "application/octet-stream";

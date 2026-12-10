@@ -13,9 +13,9 @@
 
 /* ── 1. المتغيرات ─────────────────────────────────────────── */
 :root {
-  --brand: #f26a1b;
-  --brand-600: #dc5a0d;
-  --brand-soft: #fff1e7;
+  --brand: #7c3aed;
+  --brand-600: #6d28d9;
+  --brand-soft: #f3e8ff;
   --brand-ink: #ffffff;
 
   --bg: #f5f6f8;
@@ -63,7 +63,7 @@
 }
 
 html[class$="-dark"] {
-  --brand-soft: rgba(242, 106, 27, .14);
+  --brand-soft: rgba(124, 58, 237, .14);
   --bg: #0b0f17;
   --surface: #121927;
   --surface-2: #1a2232;
@@ -138,7 +138,7 @@ body.is-locked { overflow: hidden; }
 .btn-sm { height: 36px; padding-inline: 14px; font-size: 13px; border-radius: 10px; }
 .btn-lg { height: 50px; padding-inline: 24px; font-size: 15px; border-radius: 14px; }
 .btn-block { width: 100%; }
-.btn-brand { background: var(--brand); color: var(--brand-ink); box-shadow: 0 6px 18px rgba(242, 106, 27, .28); }
+.btn-brand { background: var(--brand); color: var(--brand-ink); box-shadow: 0 6px 18px rgba(124, 58, 237, .28); }
 .btn-brand:hover { background: var(--brand-600); }
 .btn-outline { background: var(--surface); color: var(--ink); border-color: var(--line-2); }
 .btn-outline:hover { border-color: var(--ink); }
@@ -296,7 +296,7 @@ html[dir="ltr"] .hero-copy { order: 1; justify-self: start; }
 .hero-title .hl { position: relative; width: fit-content; }
 .hero-title .hl::after {
   content: ""; position: absolute; inset-inline: -4px; bottom: -8px; height: 14px;
-  background: no-repeat center / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 9C50 3 120 1 198 6' fill='none' stroke='%23f26a1b' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E");
+  background: no-repeat center / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 9C50 3 120 1 198 6' fill='none' stroke='%237c3aed' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 .hero-sub { margin-top: 20px; font-size: 16.5px; color: var(--ink-2); max-width: 480px; }
 .hero-btns { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
@@ -484,7 +484,7 @@ html[dir="ltr"] .hero-nav .ic { transform: scaleX(-1); }
   position: relative; overflow: hidden;
   display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: 28px;
   min-height: 210px; padding: 22px 0 0; padding-inline: 36px 0; border-radius: 22px;
-  background: radial-gradient(500px 260px at 60% 120%, rgba(242, 106, 27, .14), transparent 70%), linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
+  background: radial-gradient(500px 260px at 60% 120%, rgba(124, 58, 237, .14), transparent 70%), linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
   color: var(--on-navy);
 }
 /* الشريط البرتقالي المائل في بداية البانر */
@@ -554,12 +554,12 @@ html[dir="ltr"] .trust-cta-btn .ic { transform: scaleX(-1); }
 .trust-head::before {
   content: ""; position: absolute; inset: 0; z-index: 0; opacity: .55;
   background:
-    radial-gradient(circle at 20% 120%, rgba(242, 106, 27, .35), transparent 55%),
+    radial-gradient(circle at 20% 120%, rgba(124, 58, 237, .35), transparent 55%),
     radial-gradient(rgba(17, 24, 39, .18) 1px, transparent 1.5px) 0 0 / 9px 9px;
   -webkit-mask-image: linear-gradient(to left, #000, transparent 85%); mask-image: linear-gradient(to left, #000, transparent 85%);
 }
 html[dir="ltr"] .trust-head::before { -webkit-mask-image: linear-gradient(to right, #000, transparent 85%); mask-image: linear-gradient(to right, #000, transparent 85%); }
-html[class$="-dark"] .trust-head::before { background: radial-gradient(circle at 20% 120%, rgba(242, 106, 27, .35), transparent 55%), radial-gradient(rgba(255, 255, 255, .16) 1px, transparent 1.5px) 0 0 / 9px 9px; }
+html[class$="-dark"] .trust-head::before { background: radial-gradient(circle at 20% 120%, rgba(124, 58, 237, .35), transparent 55%), radial-gradient(rgba(255, 255, 255, .16) 1px, transparent 1.5px) 0 0 / 9px 9px; }
 .trust-head > * { position: relative; }
 .trust-head h2 { font-size: 19px; font-weight: 900; }
 .trust-head p { font-size: 13px; color: var(--ink-2); }
@@ -733,10 +733,10 @@ html[dir="ltr"] .sheet { transform: translateX(105%); }
 .order-card-thumbs img { width: 100%; height: 100%; object-fit: cover; }
 .order-card-total { font-weight: 900; color: var(--brand); }
 .order-status { font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
-.order-status--confirmed, .order-status--printing { background: rgba(37, 99, 235, .12); color: #2563eb; }
+.order-status--confirmed, .order-status--printing, .order-status--ready { background: rgba(37, 99, 235, .12); color: #2563eb; }
 .order-status--shipped, .order-status--delivered { background: rgba(22, 163, 74, .12); color: var(--ok); }
-.order-status--cancelled { background: rgba(220, 38, 38, .1); color: var(--danger); }
-.order-status--pending { background: rgba(245, 158, 11, .14); color: #b45309; }
+.order-status--cancelled, .order-status--returned { background: rgba(220, 38, 38, .1); color: var(--danger); }
+.order-status--pending, .order-status--pending_payment { background: rgba(245, 158, 11, .14); color: #b45309; }
 .orders-empty { text-align: center; padding: 28px 0; color: var(--ink-3); }
 
 /* السلة (لوحة جانبية) */

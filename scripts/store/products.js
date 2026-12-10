@@ -107,7 +107,8 @@ function renderProducts(cat) {
   const favs = loadFavs();
 
   const allowed = useCat === "all" ? null : (CAT_GROUPS[useCat] || [useCat]);
-  let list = PD.filter((p) => !allowed || allowed.includes(p.cat));
+  // المنتج المخفي من لوحة الإدارة ما يظهر (بس يبقى في PD عشان الطلبات والسلة القديمة)
+  let list = PD.filter((p) => p && !p.hidden && (!allowed || allowed.includes(p.cat)));
   // في "الكل" نبدأ بمنتج من كل فئة (تنويع)، ثم الباقي بنفس الترتيب
   if (!allowed) list = mixByCategory(list);
 

@@ -207,7 +207,7 @@ async function statusMany(ids, status) {
   await runMany(ids, `${statusIcon(status)} ${statusLabel(status)}`, async (o) => {
     const s = statusOf(o);
     if (o.archived || s === status || !can.statuses(STATUSES, s).some((x) => x.id === status)) return false;
-    await data.setOrderStatus(o.id, status);
+    await data.setOrderStatus(o, status);
   });
 }
 

@@ -4,6 +4,9 @@
 
 import { XP_RANKS } from "../utils/constants.js";
 import { safe, esc, safeUrl } from "../utils/helpers.js";
+import { auth, db } from "../services/firebase.js";
+import { collection, query, where, limit, getDocs }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 // ════════════════════════════════════════════════════════════
 // XP RANK
@@ -116,16 +119,53 @@ function renderUserDesigns() {
 // ORDERS LIST
 // ════════════════════════════════════════════════════════════
 
+// طلبات الحساب من Firestore (من أي جهاز طلب منه): بطاقات التتبع (orderTrack) بس، فيها الحالة
+// والاسم والمجموع وصور المنتجات بدون صورة التصميم. القواعد تسمح للحساب يقرأ بطاقاته بس (userId).
+// نحفظها هنا عشان فتح التبويب مرة ثانية ما يعيد القراءة كل مرة.
+let cloudOrders = { uid: null, list: [], at: 0 };
+let cloudFetch = null;   // { uid, p }: قراءة شغّالة، عشان ما نقرأ مرتين في نفس الوقت
+function fetchCloudOrders(uid) {
+  if (cloudOrders.uid === uid && Date.now() - cloudOrders.at < 60000) return Promise.resolve(false);
+  if (cloudFetch?.uid === uid) return cloudFetch.p.then(() => false);
+  const p = getDocs(query(collection(db, 'orderTrack'), where('userId', '==', uid), limit(50)))
+    .then((snap) => { cloudOrders = { uid, list: snap.docs.map((d) => ({ ...d.data(), id: d.id })), at: Date.now() }; return true; })
+    .finally(() => { if (cloudFetch?.p === p) cloudFetch = null; });
+  cloudFetch = { uid, p };
+  return p;
+}
+const orderTime = (o) => {
+  const c = o?.createdAt;
+  const d = typeof c?.toDate === 'function' ? c.toDate() : (c ? new Date(c) : null);
+  return d && !Number.isNaN(d.getTime()) ? d : null;
+};
+
 function renderUserOrders() {
   const el = document.getElementById('ordersList');
   if (!el) return;
-  let orders = [];
-  try { orders = JSON.parse(localStorage.getItem('a3m_orders') || '[]'); } catch (e) {}
+  const uid = auth.currentUser?.uid || window.currentUser?.uid || null;
+  // نسخة الجهاز (من صفحة الدفع): طلبات هذا الحساب وطلبات الزائر من نفس الجهاز بس
+  let local = [];
+  try { local = JSON.parse(localStorage.getItem('a3m_orders') || '[]'); } catch (e) {}
+  local = (Array.isArray(local) ? local : []).filter((o) => o && o.id && (!o.userId || o.userId === uid));
+  // Firestore أولاً (الحالة الحية)، وبعدها اللي في الجهاز بس. الطلب اللي في الاثنين: الحالة من
+  // Firestore والصور من نسخة الجهاز (البطاقة ما فيها صورة التصميم)
+  const seen = new Set();
+  const mine = new Map(local.map((o) => [o.id, o]));
+  const cloud = (cloudOrders.uid === uid ? cloudOrders.list : [])
+    .map((o) => (mine.has(o.id) && Array.isArray(mine.get(o.id).cart) ? { ...o, cart: mine.get(o.id).cart } : o));
+  const orders = [...cloud, ...local]
+    .filter((o) => !seen.has(o.id) && seen.add(o.id))
+    .sort((a, b) => (orderTime(b) || 0) - (orderTime(a) || 0));
+  // نجيب طلبات الحساب من Firestore ونعيد الرسم لما توصل
+  if (uid && auth.currentUser) {
+    fetchCloudOrders(uid).then((changed) => { if (changed) renderUserOrders(); })
+      .catch((e) => console.warn('account orders:', e && e.code));
+  }
   const lang = window.currentLang || 'ar';
   const L = {
-    ar: { empty: 'ما عندك طلبات بعد', track: 'تتبع الطلب', order: 'طلب', st: { pending: 'جديد', confirmed: 'مؤكد', printing: 'في الطباعة', shipped: 'تم الشحن', delivered: 'تم التسليم', cancelled: 'ملغي' } },
-    en: { empty: 'No orders yet', track: 'Track order', order: 'Order', st: { pending: 'New', confirmed: 'Confirmed', printing: 'Printing', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' } },
-    fr: { empty: 'Aucune commande', track: 'Suivre', order: 'Commande', st: { pending: 'Nouvelle', confirmed: 'Confirmée', printing: 'Impression', shipped: 'Expédiée', delivered: 'Livrée', cancelled: 'Annulée' } },
+    ar: { empty: 'ما عندك طلبات بعد', track: 'تتبع الطلب', order: 'طلب', st: { pending: 'جديد', pending_payment: 'بانتظار الدفع', confirmed: 'مؤكد', printing: 'في الطباعة', ready: 'جاهز للشحن', shipped: 'تم الشحن', delivered: 'تم التسليم', cancelled: 'ملغي', returned: 'مرتجع' } },
+    en: { empty: 'No orders yet', track: 'Track order', order: 'Order', st: { pending: 'New', pending_payment: 'Awaiting payment', confirmed: 'Confirmed', printing: 'Printing', ready: 'Ready to ship', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled', returned: 'Returned' } },
+    fr: { empty: 'Aucune commande', track: 'Suivre', order: 'Commande', st: { pending: 'Nouvelle', pending_payment: 'En attente de paiement', confirmed: 'Confirmée', printing: 'Impression', ready: 'Prête à expédier', shipped: 'Expédiée', delivered: 'Livrée', cancelled: 'Annulée', returned: 'Retournée' } },
   }[lang] || null;
   const tx = L || { empty: 'No orders yet', track: 'Track', order: 'Order', st: {} };
 
@@ -134,12 +174,13 @@ function renderUserOrders() {
     return;
   }
 
-  // أحدث الطلبات أولاً (checkout يضيف الطلب الجديد في آخر القائمة)
+  // أحدث 10 طلبات
   const loc = lang === 'ar' ? 'ar-DZ' : lang === 'fr' ? 'fr-FR' : 'en-GB';
-  el.innerHTML = orders.slice(-10).reverse().map(o => {
+  el.innerHTML = orders.slice(0, 10).map(o => {
     const cart   = Array.isArray(o.cart) ? o.cart : [];
     const status = tx.st[o.status] ? o.status : 'pending';
-    const date   = o.createdAt ? new Date(o.createdAt).toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' }) : (o.date || '');
+    const when   = orderTime(o);
+    const date   = when ? when.toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' }) : (o.date || '');
     const total  = o.pricing?.total ?? o.total ?? 0;
     const thumbs = cart.slice(0, 3).map(item => {
       const base = String(item.id || '').split('-')[0];

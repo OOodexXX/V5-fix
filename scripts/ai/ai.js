@@ -255,7 +255,7 @@
   // ════════════════════════════════════════════════════════════
 
   const ORDER_RE = /\bA3M-[A-Z0-9-]{6,40}\b/i;
-  const ST_AR = { pending: "🆕 جديد، ينتظر التأكيد", confirmed: "✅ مؤكد", printing: "🖨️ في الطباعة", shipped: "🚚 انشحن وفي الطريق", delivered: "📦 تم التسليم", cancelled: "❌ ملغي" };
+  const ST_AR = { pending: "🆕 جديد، ينتظر التأكيد", pending_payment: "💳 ينتظر الدفع", confirmed: "✅ مؤكد", printing: "🖨️ في الطباعة", ready: "📦 جاهز للشحن", shipped: "🚚 انشحن وفي الطريق", delivered: "📦 تم التسليم", cancelled: "❌ ملغي", returned: "↩️ مرتجع" };
   const FUNCTIONS_URL = "https://europe-west1-a3mmedia-b4abb.cloudfunctions.net";
 
   function localOrders() { try { const o = JSON.parse(localStorage.getItem("a3m_orders") || "[]"); return Array.isArray(o) ? o.filter(x => x && x.id) : []; } catch { return []; } }
@@ -273,7 +273,7 @@
     const local = localOrders().find(o => String(o.id).toUpperCase() === id);
     if (!status && local) status = local.status || "pending";
     if (!status) return { text: `ما قدرت أجيب حالة الطلب **${id}** الحين 🙏\nتقدر تسأل الفريق مباشرة من صفحة المحادثة.`, buttons: [{ label: "💬 كلّم الفريق", run: () => { location.href = chatHref(id); } }] };
-    const steps = ["pending", "confirmed", "printing", "shipped", "delivered"], i = steps.indexOf(status);
+    const steps = ["pending", "confirmed", "printing", "ready", "shipped", "delivered"], i = steps.indexOf(status);
     const bar = i < 0 ? "" : "\n\n" + steps.map((s2, k) => (k <= i ? "🟢" : "⚪")).join("──");
     return {
       text: `📦 طلب **${id}**\nالحالة: **${ST_AR[status] || status}**${bar}${status === "shipped" ? "\n\nالتوصيل عادة من 3 إلى 7 أيام حسب الولاية." : ""}`,
@@ -285,7 +285,7 @@
   function sizesText() {
     const pd = (Array.isArray(window.PD) && window.PD.length) ? window.PD : (_pdFallback || []);
     const by = {};
-    pd.forEach(p => { if (p && p.cat && Array.isArray(p.sizes) && p.sizes.length) (by[p.cat] = by[p.cat] || new Set()); if (by[p.cat]) p.sizes.forEach(s2 => by[p.cat].add(s2)); });
+    pd.forEach(p => { if (p && !p.hidden && p.cat && Array.isArray(p.sizes) && p.sizes.length) (by[p.cat] = by[p.cat] || new Set()); if (by[p.cat]) p.sizes.forEach(s2 => by[p.cat].add(s2)); });
     const lines = Object.keys(by).map(k => `• **${CAT_AR[k] || k}**: ${[...by[k]].join(" · ")}`);
     return lines.length ? lines.join("\n") : "• التيشرتات والهوديات من XS إلى XXL حسب الموديل";
   }
@@ -293,7 +293,8 @@
   // كل سؤال: كلمات (فصحى/دارجة/فرنسي/إنجليزي) → رد
   const FAQ = [
     { re: /(تتبع|تتبّع|وين وصل|وين راه|وين طلبي|حاله طلبي|حالة طلبي|طلبيتي|كوموند|commande|suivi|track|tracking|وصلت طلبي|متى يوصل طلبي)/, run: () => {
-        const mine = localOrders().slice(-4).reverse();
+        // أحدث 4 طلبات (صفحة الدفع تحفظ الأحدث أول القائمة، فنرتّب بالتاريخ بدل ما نفترض ترتيب)
+        const mine = localOrders().sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))).slice(0, 4);
         return {
           text: "📦 اكتب لي **رقم الطلب** (يبدأ بـ A3M-) وأقولك وين وصل." + (mine.length ? "\n\nأو اختر من طلباتك على هذا الجهاز:" : ""),
           buttons: mine.map(o => ({ label: "📦 " + o.id, run: () => respond(() => trackOrder(o.id)) })),
@@ -304,7 +305,7 @@
     { re: /(خامه|خامة|نوع القماش|القماش|قطن|جوده|جودة|كواليتي|qualit|tissu|coton|material|fabric|يتغسل|الغسيل|لافاج|يروح اللون|يبهت)/, run: () => ({ text: "🧵 عن الجودة:\n\n• **التيشرت والهودي**: قطن، طباعة DTF أمام وخلف\n• **الكوب**: سيراميك 11 أونصة، طباعة حرارية\n• **الكاب**: طباعة أمامية\n\n🧼 للغسيل: اقلب القطعة على الوجه الداخلي واغسلها بماء بارد، وكوي على الوجه الداخلي فقط." }) },
     { re: /(صيغه|صيغة|فورما|format|png|jpg|jpeg|svg|pdf|دقه|دقة|resolution|dpi|جوده الصوره|صورتي|ارفع صوره|رفع صوره|upload)/, run: () => ({ text: "🖼️ رفع الصور في المصمم:\n\n• الصيغ: **PNG، JPG، WEBP، SVG**\n• الأفضل PNG بخلفية شفافة\n• المصمم يفحص الدقة تلقائياً ويقولك لو الصورة ضعيفة للطباعة\n• الحجم: كل ما كانت الصورة أكبر، الطباعة أوضح", buttons: [{ label: "🎨 افتح المصمم", run: () => openStudio() }] }) },
     { re: /(وقتاش|قداش من يوم|كم يوم|كم ياخذ|مده|مدة|متي يجهز|متى يجهز|délai|delai|combien de jours|how long|يستغرق)/, run: () => ({ text: "⏱️ المدة:\n\n• نأكد طلبك خلال **24 ساعة**\n• التوصيل **3 إلى 7 أيام** حسب الولاية\n• لو مستعجل، كلّمنا على واتساب ونشوف إذا نقدر نسرّعه 🙏" }) },
-    { re: /(الدفع|نخلص|كيفاش نخلص|كيف ادفع|طرق الدفع|paiement|payer|payment|cash|كاش|عند الاستلام|بريدي موب|ccp|cib|الذهبيه|edahabia)/, run: () => ({ text: "💳 الدفع:\n\n• **الدفع عند الاستلام** لكل الولايات ✅\n• أو **بطاقة CIB / الذهبية**\n\nتختار الطريقة في صفحة إتمام الطلب." }) },
+    { re: /(الدفع|نخلص|كيفاش نخلص|كيف ادفع|طرق الدفع|paiement|payer|payment|cash|كاش|عند الاستلام|بريدي موب|ccp|cib|الذهبيه|edahabia)/, run: () => ({ text: "💳 طرق الدفع المتاحة الحين:\n\n• **الدفع عند الاستلام** لكل الولايات ✅\n• **بريدي موب / CCP** (تحويل ثم ترسل صورة الإيصال)\n\nتختار الطريقة في صفحة إتمام الطلب. الدفع بالبطاقة (CIB / الذهبية) مو متاح للحين." }) },
     { re: /(ارجاع|إرجاع|استرجاع|ترجيع|تبديل|retour|rembours|refund|return|exchange|عيب|فيها مشكل|غلط في الطلب)/, run: () => ({ text: "🔄 لو وصلك الطلب فيه عيب أو غلط في الطباعة، صوّره وكلّم الفريق بأسرع وقت ونشوف الحل معك.", buttons: [{ label: "💬 كلّم الفريق", run: () => { location.href = chatHref(""); } }] }) },
     { re: /(كميه|كمية|بالجمله|بالجملة|جمله|جملة|قطع كثير|50 قطعه|100 قطعه|شركه|شركة|مؤسسه|مؤسسة|gros|quantit|bulk|wholesale|événement|evenement|زفاف|عرس)/, run: () => ({ text: "📦 الطلبات الكبيرة:\n\n• خصم **20%** تلقائي لما الطلب يفوق 5000 دج\n• للكميات الكبيرة (شركات، فرق، أعراس) كلّمنا على واتساب نعطيك عرض خاص 🤝" }) },
   ];
@@ -1534,7 +1535,7 @@ body.designer-open #a3m-bot-chat{height:min(560px,calc(100vh - 250px))}body.desi
 
     // Order process
     if (intent === "order" || /(طلب|اطلب|اشتري|buy|commander)/i.test(n)) {
-      return { text: "✅ لإتمام طلبك:\n\n1. أضف المنتجات للسلة 🛒\n2. اضغط **إتمام الطلب**\n3. أدخل اسمك، هاتفك، عنوانك\n4. اختر الدفع عند الاستلام أو إلكتروني\n5. سنتواصل معك خلال **24 ساعة** ✓\n\nهل تحتاج مساعدة في خطوة معينة؟" };
+      return { text: "✅ لإتمام طلبك:\n\n1. أضف المنتجات للسلة 🛒\n2. اضغط **إتمام الطلب**\n3. أدخل اسمك، هاتفك، عنوانك\n4. اختر الدفع عند الاستلام أو بريدي موب / CCP\n5. سنتواصل معك خلال **24 ساعة** ✓\n\nهل تحتاج مساعدة في خطوة معينة؟" };
     }
 
     // Studio

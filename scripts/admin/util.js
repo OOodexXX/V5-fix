@@ -107,6 +107,7 @@ export function errMsg(e) {
   const code = e?.code || "";
   if (code.includes("permission-denied")) return tr("ما عندك صلاحية لهذي العملية (تأكد من قواعد Firestore).");
   if (code.includes("unavailable") || code.includes("network")) return tr("مشكلة في الاتصال، جرّب مرة ثانية.");
+  if (code === "a3m/incomplete-file") return tr("الملف ناقص (رفعه ما كمل). اطلب من الزبون يرسله مرة ثانية.");
   return code || e?.message || tr("خطأ غير معروف");
 }
 

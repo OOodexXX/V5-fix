@@ -12,7 +12,7 @@ export const state = {
   currentId: null,
   tab: "detail",
   sound: false,
-  view: "orders",      // orders | customers | graph | accounting | team | talk
+  view: "orders",      // orders | customers | graph | accounting | team | talk | design | products
   staff: new Map(),    // إيميل → { name, role, disabled }  (people.js)
   assignee: "",        // فلتر "مين ماسك الطلب": "" الكل | "me" | "none" | إيميل
   customerMeta: new Map(), // مفتاح الزبون → { tasks, notes }

@@ -260,7 +260,7 @@
 
     products: function () {
       var PD = window.PD || [], T = window.T || {}, l = lang();
-      return PD.map(function (p) {
+      return PD.filter(function (p) { return p && !p.hidden; }).map(function (p) {
         var names = ['ar', 'en', 'fr'].map(function (k) { var i = T[k] && T[k].prods && T[k].prods[p.id]; return i ? i.n + ' ' + (i.s || '') : ''; }).join(' ');
         var info = (T[l] && T[l].prods && T[l].prods[p.id]) || {};
         return { type: 'product', id: p.id, name: info.n || p.emoji, sub: info.s || '', img: p.imgs && p.imgs[0], price: p.price, hay: names };
